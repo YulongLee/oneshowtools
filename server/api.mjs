@@ -7,6 +7,7 @@ import {
 import { basename } from "node:path";
 import sharp from "sharp";
 import { audit, db } from "./database.mjs";
+import { requestedByteRange } from "./byte-range.mjs";
 import {
   deleteStoredFile,
   putStoredFile,
@@ -154,34 +155,6 @@ const json = (data, status = 200, headers = {}) =>
     },
   });
 const fail = (code, status = 400) => json({ error: { code } }, status);
-
-function requestedByteRange(value, totalBytes) {
-  const range = String(value || "").trim();
-  if (!range) return null;
-  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
-  if (!match || (!match[1] && !match[2]) || totalBytes <= 0) return false;
-
-  let start;
-  let end;
-  if (!match[1]) {
-    const suffixLength = Number(match[2]);
-    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) return false;
-    start = Math.max(0, totalBytes - suffixLength);
-    end = totalBytes - 1;
-  } else {
-    start = Number(match[1]);
-    end = match[2] ? Number(match[2]) : totalBytes - 1;
-    if (
-      !Number.isSafeInteger(start) ||
-      !Number.isSafeInteger(end) ||
-      start < 0 ||
-      start >= totalBytes ||
-      end < start
-    ) return false;
-    end = Math.min(end, totalBytes - 1);
-  }
-  return { start, end };
-}
 
 function storedFileResponse(request, file, buffer) {
   const totalBytes = buffer.length;

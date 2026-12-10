@@ -4,6 +4,8 @@ import test from "node:test";
 
 const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
 const styles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
+const homeSource = await readFile(new URL("../src/GuestHome.jsx", import.meta.url), "utf8");
+const homeStyles = await readFile(new URL("../src/guest-home.css", import.meta.url), "utf8");
 const workbenchStyles = await readFile(new URL("../src/workbench.css", import.meta.url), "utf8");
 const mbtiStyles = await readFile(new URL("../src/mbti-personality-test.css", import.meta.url), "utf8");
 const tierListStyles = await readFile(new URL("../src/tier-list-generator.css", import.meta.url), "utf8");
@@ -31,12 +33,12 @@ test("shared tools use the commercial hero, journey, and responsive workspace sh
   assert.match(styles, /@media \(max-width: 680px\)[\s\S]*\.commercial-tool-journey \{ grid-template-columns: 1fr;/);
 });
 
-test("commercial homepage prevents overflow and stacks its capability cards on narrow screens", () => {
-  assert.match(styles, /html, body, #root \{[^}]*min-width: 0;[^}]*overflow-x: clip/);
-  assert.match(styles, /\.commercial-header \.brand-lockup \{[^}]*padding: 0/);
-  assert.match(styles, /\.landing-capability-mosaic \{[^}]*grid-template-columns:/);
-  assert.match(styles, /@media \(max-width: 620px\)[\s\S]*\.landing-capability-mosaic \{ grid-template-columns: 1fr;/);
-  assert.match(styles, /@media \(max-width: 620px\)[\s\S]*\.landing-hero h1 \{[^}]*overflow-wrap: anywhere/);
+test("public homepage lets the search input shrink and stacks the directory on narrow screens", () => {
+  assert.match(homeStyles, /\.home-tool-search \{[^}]*grid-template-columns: 20px minmax\(0,1fr\) auto auto/);
+  assert.match(homeStyles, /\.home-tool-search input \{ min-width: 0/);
+  assert.match(homeStyles, /@media \(max-width: 660px\)[\s\S]*\.home-hero-inner, \.home-hero-no-preview \{ grid-template-columns: minmax\(0,1fr\)/);
+  assert.match(homeStyles, /\.home-tool-grid, \.home-feature-grid, \.home-steps, \.home-guides \{ grid-template-columns: minmax\(0,1fr\)/);
+  assert.doesNotMatch(homeStyles, /overflow-x:\s*(hidden|clip)/);
 });
 
 test("marketplace marquee stays inside the available workspace width", () => {
@@ -72,27 +74,14 @@ test("desktop workspace navigation can collapse without affecting the mobile doc
   assert.match(styles, /@media \(max-width: 600px\)[\s\S]*\.sidebar-toggle \{ display:none; \}/);
 });
 
-test("guest homepage exposes real catalog states and a stable reference-led hero", () => {
-  assert.match(appSource, /catalogStatus === "loading"/);
-  assert.match(appSource, /catalogStatus === "error"/);
-  assert.match(appSource, /retryCatalog/);
-  assert.match(appSource, /landing-v2\/ai-agent-robot\.webp/);
-  assert.match(appSource, /landing-v2\/cta-ai-platform\.webp/);
-  assert.match(appSource, /className="landing-product-stories"/);
-  assert.match(appSource, /landing\/creative-suite-triptych\.webp/);
-  assert.match(appSource, /copy\.stories\.map/);
-  assert.match(appSource, /heroToolCatalog/);
-  assert.match(appSource, /oneshowtools-mark-512\.png/);
-  assert.match(appSource, /data-orbit-card/);
-  assert.match(appSource, /requestAnimationFrame\(placeCards\)/);
-  assert.match(appSource, /\* \.000022/);
-  assert.match(appSource, /key={`orbit-slot-\$\{index\}`}/);
-  assert.match(appSource, /disabled=\{!tool\}/);
-  assert.doesNotMatch(appSource, /key=\{heroToolPage\}/);
-  assert.doesNotMatch(styles, /orbit-card-enter/);
-  assert.doesNotMatch(styles, /@keyframes orbit-track-forward/);
-  assert.doesNotMatch(appSource, /className="orbit-note"/);
-  assert.match(appSource, /\["100\+", "AI 工具"\]/);
-  assert.match(appSource, /\["98%\+", "用户满意度"\]/);
-  assert.doesNotMatch(appSource, /setHeroToolPage/);
+test("public homepage uses real catalog states and static product examples", () => {
+  assert.match(appSource, /<GuestHome locale=\{locale\} tools=\{tools\}/);
+  assert.match(homeSource, /catalogStatus === "loading"/);
+  assert.match(homeSource, /catalogStatus === "error"/);
+  assert.match(homeSource, /onClick=\{onReload\}/);
+  assert.match(homeSource, /copy\.noMatch/);
+  assert.match(homeSource, /copy\.totalLabel\(publicTools\.length\)/);
+  assert.match(homeSource, /<audio ref=\{audio\} preload="none" src="\/landing\/city-after-dark-preview\.mp3"/);
+  assert.match(homeSource, /换装示意/);
+  assert.doesNotMatch(homeSource, /活跃用户|用户满意度|autoPlay|requestAnimationFrame/);
 });

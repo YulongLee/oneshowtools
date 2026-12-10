@@ -1,9 +1,10 @@
 import { createReadStream, existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { handleApi } from "./api.mjs";
+import { requestedByteRange } from "./byte-range.mjs";
 import { handlePromotionRedirect } from "./promotion-center.mjs";
 import { getServerConfig, validateServerConfig } from "./config.mjs";
 import { startWorker, stopWorker } from "./jobs.mjs";
@@ -28,6 +29,7 @@ const mimeTypes = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
+  ".mp3": "audio/mpeg",
 };
 
 const startupConfig = getServerConfig(process.env.APP_URL || `http://${host}:${port}`);
@@ -62,7 +64,7 @@ function publicToolsForSeo() {
     credit_cost AS creditCost FROM tools WHERE active = 1 ORDER BY name_zh`).all();
 }
 
-async function serveFile(res, pathname) {
+async function serveFile(req, res, pathname) {
   const requested = pathname === "/" ? "/index.html" : pathname;
   const candidate = resolve(clientRoot, `.${requested}`);
   const safe = candidate.startsWith(clientRoot);
@@ -75,6 +77,26 @@ async function serveFile(res, pathname) {
     const html = await readFile(target, "utf8");
     res.setHeader("cache-control", "no-cache, no-store, must-revalidate");
     res.end(injectSeoDocument(html, pathname, publicToolsForSeo()));
+    return true;
+  }
+  if (extname(target) === ".mp3") {
+    const { size } = await stat(target);
+    const range = requestedByteRange(req.headers.range, size);
+    res.setHeader("accept-ranges", "bytes");
+    if (range === false) {
+      res.statusCode = 416;
+      res.setHeader("content-range", `bytes */${size}`);
+      res.setHeader("content-length", 0);
+      res.end();
+      return true;
+    }
+    res.setHeader("content-length", range ? range.end - range.start + 1 : size);
+    if (range) {
+      res.statusCode = 206;
+      res.setHeader("content-range", `bytes ${range.start}-${range.end}/${size}`);
+    }
+    if (req.method === "HEAD") res.end();
+    else createReadStream(target, range || undefined).pipe(res);
     return true;
   }
   createReadStream(target).pipe(res);
@@ -91,7 +113,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/")) {
       return sendResponse(res, await handleApi(toRequest(req)));
     }
-    if (!await serveFile(res, url.pathname)) {
+    if (!await serveFile(req, res, url.pathname)) {
       res.statusCode = 404;
       res.end("Run npm run build before starting the production server.");
     }

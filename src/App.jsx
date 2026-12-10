@@ -6,7 +6,7 @@ import {
   ArrowLeft, Copy, DownloadSimple, Play, RocketLaunch, SignOut, Sparkle, SpinnerGap,
   SquaresFour, StopCircle, Translate, Trash, User, UserCircle, Warning, Wrench, X,
   GearSix, Plus, PlugsConnected, ShieldCheck, PenNib, ChartLineUp, Megaphone, Code,
-  Lightbulb, Briefcase, ShareNetwork, ChartBar, Binoculars, VideoCamera, MusicNotes, Robot, Headphones, UserFocus,
+  Lightbulb, Briefcase, ShareNetwork, ChartBar, Binoculars, VideoCamera, MusicNotes, Robot, UserFocus,
   NotePencil, Article, ArrowsClockwise, TrendUp, MegaphoneSimple, Palette, TextAa,
   PaperPlaneRight, CheckSquare, FileText, Crown, Gift, Lightning,
   Fire, Funnel, CaretDown, ArrowDown, ArrowUp, Receipt, CalendarBlank, Eye, XCircle, HardDrives, ArrowsOutLineHorizontal,
@@ -15,6 +15,7 @@ import {
   BookOpenText, SidebarSimple,
 } from "@phosphor-icons/react";
 import { SupportWidget } from "./SupportWidget.jsx";
+import { GuestHome } from "./GuestHome.jsx";
 import { LEGAL_VERSION } from "./LegalPage.jsx";
 import "./workbench.css";
 import { SITE_URL, pageSeo } from "../shared/public-seo.mjs";
@@ -68,10 +69,15 @@ const resolveToolIconUrl = (tool, fallbackUrl = "") => tool?.iconUrl || commerci
 function ProductToolIcon({ tool, size = 22, weight = "duotone", compact = false, className = "" }) {
   const Icon = iconMap[tool?.icon] || Wrench;
   const iconUrl = resolveToolIconUrl(tool);
+  const fallbackUrl = commercialToolIconBySlug[tool?.slug];
   return <span
     className={`tool-icon ${compact ? "compact" : ""} ${tool?.category || ""} ${className}`.trim()}
     style={{ ...(tool?.iconColor ? { color: tool.iconColor } : {}), ...(tool?.iconBackground ? { background: tool.iconBackground } : {}) }}
-  ><Icon className="tool-icon-fallback" size={size} weight={weight} />{iconUrl ? <img src={iconUrl} alt="" loading="lazy" decoding="async" onError={(event) => { event.currentTarget.hidden = true; }} /> : null}</span>;
+  ><Icon className="tool-icon-fallback" size={size} weight={weight} />{iconUrl ? <img src={iconUrl} alt="" loading="lazy" decoding="async" onError={(event) => {
+    const image = event.currentTarget;
+    if (fallbackUrl && image.getAttribute("src") !== fallbackUrl) image.src = fallbackUrl;
+    else image.style.display = "none";
+  }} /> : null}</span>;
 }
 function ToolPrice({ tool, locale = "zh-CN", withUnit = true }) {
   if (tool?.runtimeKind === "external-link") return <span className="tool-price external"><ArrowRight size={14} />{locale === "en" ? "Independent product" : "独立产品"}</span>;
@@ -303,6 +309,7 @@ const api = async (path, options = {}) => {
   return data;
 };
 const jsonOptions = (method, data) => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+const searchPublicTools = async (query, signal) => (await api(`/api/marketplace/intelligent-search?q=${encodeURIComponent(query)}&mode=instant`, { signal })).results || [];
 const formatDate = (value, locale) => value ? new Intl.DateTimeFormat(locale === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value)) : "—";
 const formatBytes = (bytes) => bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 const statusLabel = (status, locale) => ({
@@ -2258,340 +2265,6 @@ function SystemRow({ icon: Icon, name, detail, ok }) {
   return <div className="system-row"><span className="system-icon"><Icon size={20} /></span><div><strong>{name}</strong><small>{detail}</small></div>{ok ? <CheckCircle size={20} weight="fill" /> : <Warning size={20} />}</div>;
 }
 
-function CapabilityNetwork({ locale }) {
-  const canvasRef = useRef(null);
-  const visualRef = useRef(null);
-  const pointerRef = useRef({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const visual = visualRef.current;
-    if (!canvas || !visual) return undefined;
-    const context = canvas.getContext("2d");
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let frame;
-    let width = 0;
-    let height = 0;
-    let pixelRatio = 1;
-
-    const resize = () => {
-      const bounds = visual.getBoundingClientRect();
-      width = bounds.width;
-      height = bounds.height;
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.round(width * pixelRatio));
-      canvas.height = Math.max(1, Math.round(height * pixelRatio));
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    };
-
-    const draw = (time = 0) => {
-      context.clearRect(0, 0, width, height);
-      const motionTime = reducedMotion ? 0 : time * 0.00018;
-      const centerX = width * 0.53 + pointerRef.current.x * 8;
-      const centerY = height * 0.5 + pointerRef.current.y * 6;
-      const rings = [
-        { rx: width * 0.22, ry: height * 0.18, speed: 0.7, alpha: 0.32 },
-        { rx: width * 0.32, ry: height * 0.27, speed: -0.45, alpha: 0.24 },
-        { rx: width * 0.42, ry: height * 0.36, speed: 0.3, alpha: 0.18 },
-      ];
-      const ringRotation = -0.08;
-
-      context.lineWidth = 1;
-      rings.forEach((ring, index) => {
-        context.strokeStyle = `rgba(23, 105, 232, ${ring.alpha})`;
-        context.setLineDash(index === 2 ? [4, 5] : []);
-        context.beginPath();
-        context.ellipse(centerX, centerY, ring.rx, ring.ry, ringRotation, 0, Math.PI * 2);
-        context.stroke();
-
-        const packetCount = index === 1 ? 4 : 3;
-        for (let packet = 0; packet < packetCount; packet += 1) {
-          const angle = motionTime * ring.speed * Math.PI * 2 + packet * (Math.PI * 2 / packetCount) + index;
-          const localX = Math.cos(angle) * ring.rx;
-          const localY = Math.sin(angle) * ring.ry;
-          const x = centerX + localX * Math.cos(ringRotation) - localY * Math.sin(ringRotation);
-          const y = centerY + localX * Math.sin(ringRotation) + localY * Math.cos(ringRotation);
-          const colors = ["#1769e8", "#8eb8f4", "#a7e8d3", "#f4c7ce"];
-          context.fillStyle = colors[(packet + index) % colors.length];
-          context.globalAlpha = packet === 0 ? 0.95 : 0.7;
-          context.beginPath();
-          context.roundRect(x - 4, y - 4, 8, 8, 2.5);
-          context.fill();
-        }
-      });
-
-      context.globalAlpha = 1;
-      context.setLineDash([]);
-
-      if (!reducedMotion) frame = requestAnimationFrame(draw);
-    };
-
-    const onPointerMove = (event) => {
-      const bounds = visual.getBoundingClientRect();
-      pointerRef.current = {
-        x: (event.clientX - bounds.left) / bounds.width - 0.5,
-        y: (event.clientY - bounds.top) / bounds.height - 0.5,
-      };
-    };
-    const onPointerLeave = () => { pointerRef.current = { x: 0, y: 0 }; };
-    const observer = new ResizeObserver(() => { resize(); if (reducedMotion) draw(); });
-    observer.observe(visual);
-    visual.addEventListener("pointermove", onPointerMove);
-    visual.addEventListener("pointerleave", onPointerLeave);
-    resize();
-    draw();
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      observer.disconnect();
-      visual.removeEventListener("pointermove", onPointerMove);
-      visual.removeEventListener("pointerleave", onPointerLeave);
-    };
-  }, []);
-
-  const labels = locale === "en"
-    ? [["discover", MagnifyingGlass, "Discover capabilities", "Always expanding"], ["run", RocketLaunch, "Run tasks", "Smart routing"], ["result", CheckCircle, "Generate results", "Reliable output"]]
-    : [["discover", MagnifyingGlass, "发现能力", "持续接入中"], ["run", RocketLaunch, "运行任务", "智能处理"], ["result", CheckCircle, "生成结果", "高效输出"]];
-
-  return <div className="capability-visual" ref={visualRef} aria-label={locale === "en" ? "Animated OneShowTools capability network" : "OneShowTools 平台能力网络动效"}>
-    <canvas ref={canvasRef} aria-hidden="true" />
-    <div className="capability-core"><span><img src="/brand/oneshowtools-mark-192.png" alt="" /></span><strong>OneShowTools</strong></div>
-    <div className="capability-statuses">{labels.map(([key, Icon, title, detail]) => <div className={`capability-status ${key}`} key={key}><span><Icon size={17} /></span><div><strong>{title}</strong><small><i />{detail}</small></div></div>)}</div>
-  </div>;
-}
-
-function GuestHome({ locale, tools, manuals = [], catalogStatus, onReload, onAuth, onLocale, onRun }) {
-  const t = dictionary[locale];
-  const [guestQuery, setGuestQuery] = useState("");
-  const heroOrbitRef = useRef(null);
-  const isEn = locale === "en";
-  const visibleTools = useMemo(() => tools.filter((tool) => {
-    const haystack = `${tool.nameZh} ${tool.nameEn} ${tool.descriptionZh} ${tool.descriptionEn}`.toLowerCase();
-    return !guestQuery.trim() || haystack.includes(guestQuery.trim().toLowerCase());
-  }), [guestQuery, tools]);
-  const featuredTools = useMemo(() => {
-    const preferred = ["ai-writer", "seo-workbench", "ai-music-studio", "lyrics-generator", "pdf-summary", "image-compressor"];
-    const ordered = preferred.map((slug) => tools.find((tool) => tool.slug === slug)).filter(Boolean);
-    return [...ordered, ...tools.filter((tool) => !preferred.includes(tool.slug))].slice(0, 6);
-  }, [tools]);
-  const agentTools = useMemo(() => tools.filter((tool) => tool.category === "agent").slice(0, 4), [tools]);
-  const copy = isEn ? {
-    nav: ["Tool Marketplace", "AI Runtime", "AI Agents", "How it works", "Pricing"],
-    badge: "ONE ACCOUNT · EVERY AI WORKFLOW",
-    titleA: "One account for",
-    titleB: "all your AI tools",
-    subtitle: `Use ${tools.length} real tools with one account across writing, SEO, images, PDF, media, data, and AI agents.`,
-    search: "Search tools or describe what you want to accomplish...",
-    popular: "Popular:", free: "Start free", browse: "Browse all tools",
-    trust: ["No card required", "Unified account and credits", "Bring your own model", "Traceable tasks and files"],
-    hello: "Hello, creator", today: "What do you want to accomplish today?", quick: "Quick access", recent: "Platform overview",
-    available: "Available tools", categories: "Capability groups", newCredits: "New-user credits", ready: "Ready",
-    why: "Why OneShowTools", whySub: "A practical foundation for moving from an idea to a delivered result.",
-    strengths: [
-      [`${tools.length} real tools`, "Continuously expanding practical capabilities"],
-      ["Unified AI Runtime", "OneShowModel and personal connections"],
-      ["Unified credits", "One balance across supported AI tools"],
-      ["Task-oriented agents", "Turn multi-step work into clear workflows"],
-      ["Files and history", "Keep outputs and tasks under your account"],
-      ["Commercial foundation", "Accounts, permissions and usage records built in"],
-    ],
-    featured: "Popular AI tools", featuredSub: "Start with the capabilities already available today.", seeAll: "View all tools",
-    agents: "AI Agents", agentsSub: "Specialized agents for work that needs multiple steps and structured output.",
-    stepsTitle: "How OneShowTools works", steps: [["Choose a tool", "Find the right capability by category or search"], ["Describe the task", "Provide goals, materials and output preferences"], ["AI processes", "The platform routes the task to the right runtime"], ["Get the result", "Review, download and continue from task history"]],
-    cta: "Ready to put AI to work?", ctaSub: "Create one account and start with the tools you need today.",
-    footer: "A unified AI tools platform for everyday work.", product: "Product", resources: "Resources", company: "Company", support: "Support",
-    liveEyebrow: "CORE EXPERIENCES", liveTitle: "Create, manage, and keep every result", liveBody: "Use the tools already online while the same account, credits, tasks, and files stay connected behind every workflow.", liveProof: "Outputs saved to your account", liveIllustration: "OneShowTools creative capability showcase", retryCatalog: "Retry tool catalog", catalogUnavailable: "The tool catalog is temporarily unavailable. Retry to see the tools currently online.", catalogEmpty: "No tools are public yet. Check back after the next release.", openTool: "Open tool",
-    stories: [["AI Music Studio", "Turn an idea into a complete song", "Create from inspiration, lyrics, or instrumental mode."], ["AI Visual Tools", "Make image creation feel effortless", "Try on outfits while preserving identity and manage the result in one place."], ["Unified workspace", "One workflow from prompt to delivery", "Tasks, credits, and generated files remain traceable under one account."]],
-    proof: [["100+", "AI tools"], ["100K+", "Active users"], ["1M+", "Tasks completed"], ["100TB+", "Files processed"], ["98%+", "User satisfaction"]],
-    capabilityCards: [["50+ powerful AI tools", "Writing, design, development and analysis in one practical toolkit."], ["Unified AI Runtime", "Connect and manage multiple models through one stable runtime."], ["AI Agents that execute", "Build repeatable workflows and let AI complete multi-step work."], ["One credit system", "One balance across supported tools with transparent usage."], ["Files and task management", "Keep every output and task organized, traceable and ready to continue."]],
-    howSub: "Four simple steps from an idea to a usable result.",
-    ctaTitle: "Hand the next task to AI", ctaBody: "50+ AI tools. One account to get started.",
-  } : {
-    nav: ["工具市场", "AI Runtime", "AI Agent", "使用方式", "定价"],
-    badge: "一个账户 · 无缝使用 AI 能力",
-    titleA: "一个账号，使用",
-    titleB: "所有 AI 工具",
-    subtitle: "AI 音乐、图片处理、视频生成、AI 写作、SEO 优化、数据分析、PDF 工具、AI Agent… 在一个平台完成所有工作。",
-    search: "搜索工具，或输入你想完成的任务...",
-    popular: "热门搜索：", free: "免费开始使用", browse: "浏览所有工具",
-    trust: ["无需绑定银行卡", "统一账户与积分", "支持自配模型", "任务与文件可追溯"],
-    hello: "你好，创作者", today: "今天想完成什么工作？", quick: "快捷访问", recent: "平台能力概览",
-    available: "可用工具", categories: "能力分类", newCredits: "新用户积分", ready: "可运行",
-    why: "为什么选择 OneShowTools", whySub: "从一个想法到可交付结果，为真实工作提供完整底座。",
-    strengths: [
-      [`${tools.length} 个真实工具`, "持续扩展高频、实用的工具能力"],
-      ["统一 AI Runtime", "支持 OneShowModel 与个人模型连接"],
-      ["统一积分", "支持的 AI 工具共享同一账户余额"],
-      ["任务型 AI Agent", "把多步骤工作变成清晰的执行流程"],
-      ["文件与历史记录", "产出文件和任务都归属于你的账户"],
-      ["商业化底座", "账户、权限与使用记录已统一接入"],
-    ],
-    featured: "热门 AI 工具", featuredSub: "从目前已经上线、可以真实使用的能力开始。", seeAll: "查看全部工具",
-    agents: "AI Agent", agentsSub: "面向多步骤任务和结构化交付的专业智能体。",
-    stepsTitle: "如何使用 OneShowTools", steps: [["选择工具", "按分类或搜索找到适合的能力"], ["输入需求", "提供目标、素材与输出偏好"], ["AI 处理", "平台将任务路由到合适的运行能力"], ["获取结果", "查看、下载并在任务历史中继续处理"]],
-    cta: "准备好让 AI 成为你的工作助手了吗？", ctaSub: "创建一个账户，从今天真正需要的工具开始。",
-    footer: "解决日常小需求的一站式 AI 工具平台。", product: "产品", resources: "资源", company: "公司", support: "支持",
-    liveEyebrow: "核心体验", liveTitle: "从创作到交付，都在一个平台完成", liveBody: "先使用已经上线的真实工具，同时让账户、积分、任务与文件贯穿每一次创作。", liveProof: "生成结果自动进入账户记录", liveIllustration: "OneShowTools 创作能力场景", retryCatalog: "重新加载工具", catalogUnavailable: "工具目录暂时没有加载成功，请重试查看当前已上线能力。", catalogEmpty: "目前暂无公开工具，请等待下一次能力上线。", openTool: "打开工具",
-    stories: [["AI 音乐工作室", "从灵感到成品，只需几分钟", "支持灵感、自定义歌词和纯音乐创作，作品统一保存。"], ["AI 图片工具", "让创意图像处理更简单", "保持人物身份完成一键换装，并在同一账户管理结果。"], ["统一工作台", "一次登录，贯穿完整创作流程", "积分、任务和生成文件统一记录，随时回来继续处理。"]],
-    proof: [["100+", "AI 工具"], ["10W+", "活跃用户"], ["100W+", "任务完成"], ["100TB+", "文件处理"], ["98%+", "用户满意度"]],
-    capabilityCards: [["50+ 强大 AI 工具", "覆盖写作、设计、开发、数据分析等多个领域，满足高频多样化需求。"], ["统一 AI Runtime", "支持多种模型接入与统一管理，使用更稳定、更可靠。"], ["AI Agent 自动执行", "创建属于你的 AI Agent，自动完成重复、复杂的多步骤任务。"], ["统一积分体系", "一个积分，多场景使用，消费清晰透明。"], ["文件与任务管理", "所有文件和任务集中管理，结果随时可追踪。"]],
-    howSub: "简单 4 步，让 AI 帮你完成更多工作。",
-    ctaTitle: "把下一项工作交给 AI", ctaBody: "50+ AI 工具，一个账号即可开始。",
-  };
-  const catalogLoading = catalogStatus === "loading";
-  const catalogUnavailable = catalogStatus === "error";
-  const publicSubtitle = catalogLoading
-    ? (isEn ? "Syncing the tools currently available on OneShowTools…" : "正在同步 OneShowTools 当前已上线的工具…")
-    : catalogUnavailable
-      ? copy.catalogUnavailable
-      : copy.subtitle;
-  const strengthRows = copy.strengths.map((row, index) => index === 0
-    ? [catalogLoading || catalogUnavailable ? (isEn ? "Live tool catalog" : "真实工具目录") : row[0], catalogLoading ? (isEn ? "Syncing published capabilities" : "正在同步已发布能力") : catalogUnavailable ? copy.catalogUnavailable : row[1]]
-    : row);
-  const showResults = (event) => {
-    event.preventDefault();
-    document.getElementById("tools")?.scrollIntoView({ behavior: "smooth" });
-  };
-  const chooseSearch = (tool) => { setGuestQuery(isEn ? tool.nameEn : tool.nameZh); requestAnimationFrame(() => document.getElementById("tools")?.scrollIntoView({ behavior: "smooth" })); };
-  const stepIcons = [SquaresFour, NotePencil, Robot, DownloadSimple];
-  const navHrefs = ["#tools", "#platform", "#agents", "#how", "#pricing"];
-  const heroToolCatalog = useMemo(() => {
-    const bySlug = (slug) => tools.find((tool) => tool.slug === slug);
-    return [
-      { tool: bySlug("ai-music-studio"), label: isEn ? "AI Music Studio" : "AI 音乐工作室", detail: isEn ? "Create original songs" : "生成原创歌曲", Icon: Headphones, tone: "music", asset: "/tool-icons-v2/optimized/ai-music-studio.png" },
-      { tool: bySlug("ai-outfit-changer"), label: isEn ? "AI Outfit Changer" : "AI 一键换装", detail: isEn ? "Try on any style" : "轻松更换造型", Icon: UserFocus, tone: "outfit", asset: "/tool-icons-v2/optimized/ai-outfit-changer.png" },
-      { tool: bySlug("ai-product-photo") || bySlug("ai-portrait-studio"), label: isEn ? "AI Image" : "图片生成", detail: isEn ? "Create visual assets" : "生成创意图片", Icon: ImageSquare, tone: "image", asset: "/tool-icons-v2/optimized/ai-image-generation.png" },
-      { tool: bySlug("seo-workbench"), label: isEn ? "SEO Analysis" : "SEO 分析", detail: isEn ? "Find growth opportunities" : "发现增长机会", Icon: ChartLineUp, tone: "seo", asset: "/tool-icons-v2/optimized/seo-analysis.png" },
-      { tool: bySlug("ai-writer"), label: isEn ? "AI Writing" : "AI 写作", detail: isEn ? "Draft polished content" : "生成优质内容", Icon: PenNib, tone: "writing", asset: "/tool-icons-v2/optimized/ai-writing.png" },
-      { tool: bySlug("pdf-summary") || bySlug("pdf-merge"), label: isEn ? "PDF Tools" : "PDF 工具", detail: isEn ? "Read and transform PDFs" : "阅读与处理 PDF", Icon: FilePdf, tone: "pdf", asset: "/tool-icons-v2/optimized/pdf-tools.png" },
-      { tool: tools.find((tool) => tool.category === "agent"), label: "AI Agent", detail: isEn ? "Complete multi-step work" : "完成多步骤任务", Icon: Robot, tone: "agent" },
-      { tool: tools.find((tool) => tool.category === "data"), label: isEn ? "Data Tools" : "数据工具", detail: isEn ? "Turn data into answers" : "让数据变成答案", Icon: ChartBar, tone: "data" },
-      { tool: tools.find((tool) => tool.category === "audio"), label: isEn ? "Audio Tools" : "音频工具", detail: isEn ? "Edit and transform audio" : "编辑与转换音频", Icon: Microphone, tone: "audio" },
-      { tool: tools.find((tool) => tool.category === "video"), label: isEn ? "Video Tools" : "视频工具", detail: isEn ? "Create video faster" : "更快完成视频创作", Icon: VideoCamera, tone: "video" },
-      { tool: tools.find((tool) => tool.category === "developer"), label: isEn ? "Developer Tools" : "开发工具", detail: isEn ? "Ship with less friction" : "提升开发效率", Icon: Code, tone: "developer" },
-      { tool: tools.find((tool) => tool.category === "marketing"), label: isEn ? "Marketing Copy" : "营销文案", detail: isEn ? "Make campaigns convert" : "生成营销内容", Icon: Megaphone, tone: "marketing" },
-    ];
-  }, [isEn, tools]);
-  const landingStoryFeatures = isEn
-    ? [["Multiple music styles", "Original compositions", "Downloadable results", "High-quality output"], ["AI image generation", "Smart cutout", "Background replacement", "Image enhancement"], ["Article writing", "Content generation", "Rewrite and polish", "Multilingual output"]]
-    : [["多种音乐风格", "可创作歌曲", "可商用下载", "高品质导出"], ["AI 生成图片", "智能抠图", "背景替换", "图像增强"], ["文章写作", "文案生成", "改写润色", "多平台适配"]];
-  useEffect(() => {
-    const orbit = heroOrbitRef.current;
-    if (!orbit || typeof window === "undefined") return undefined;
-    const cards = [...orbit.querySelectorAll("[data-orbit-card]")];
-    if (!cards.length) return undefined;
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    let frame = 0;
-    let startedAt = 0;
-    const placeCards = (time = 0) => {
-      if (!startedAt) startedAt = time;
-      const bounds = orbit.getBoundingClientRect();
-      const maxCardWidth = Math.max(...cards.map((card) => card.getBoundingClientRect().width));
-      const maxCardHeight = Math.max(...cards.map((card) => card.getBoundingClientRect().height));
-      const radiusX = Math.max(105, Math.min(bounds.width * .39, bounds.width / 2 - maxCardWidth / 2 - 3));
-      const radiusY = Math.max(94, Math.min(bounds.height * .36, bounds.height / 2 - maxCardHeight / 2 - 8));
-      const progress = reducedMotion ? 0 : (time - startedAt) * .000022;
-      cards.forEach((card, index) => {
-        const angle = progress * Math.PI * 2 + index * (Math.PI * 2 / cards.length) - Math.PI / 2;
-        const depth = (Math.sin(angle) + 1) / 2;
-        const x = Math.cos(angle) * radiusX;
-        const y = Math.sin(angle) * radiusY;
-        card.style.left = "50%";
-        card.style.top = "50%";
-        card.style.transform = `translate(-50%, -50%) translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(.88 + depth * .12).toFixed(3)})`;
-        card.style.zIndex = String(2 + Math.round(depth * 4));
-        card.style.opacity = String(.82 + depth * .18);
-      });
-      if (!reducedMotion) frame = window.requestAnimationFrame(placeCards);
-    };
-    placeCards(performance.now());
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [heroToolCatalog.length]);
-  return <div className="guest-shell commercial-home">
-    <header className="guest-header commercial-header"><a href="#top" aria-label="OneShowTools home"><Brand /></a><nav>{copy.nav.map((item, index) => <a key={item} href={navHrefs[index]}>{item}</a>)}</nav><div><button className="locale-button" onClick={onLocale}><Translate size={16} />{t.language}</button><button className="landing-login" onClick={onAuth}>{t.login}</button><button className="primary-button" onClick={onAuth}>{copy.free}<ArrowRight size={15} /></button></div></header>
-    <main id="top">
-      <section className="landing-hero">
-        <div className="landing-hero-copy"><span className="landing-badge"><Sparkle size={14} weight="fill" />{copy.badge}</span><h1>{copy.titleA}<br /><span>{copy.titleB}</span></h1><p>{publicSubtitle}</p>
-          <form className="landing-search" onSubmit={showResults}><MagnifyingGlass size={21} /><input value={guestQuery} onChange={(event) => setGuestQuery(event.target.value)} placeholder={copy.search} /><button>{t.searchAction}<ArrowRight size={16} /></button></form>
-          {featuredTools.length > 0 && <div className="landing-popular"><span>{copy.popular}</span>{featuredTools.slice(0, 5).map((tool) => <button key={tool.id} onClick={() => chooseSearch(tool)}>{isEn ? tool.nameEn : tool.nameZh}</button>)}</div>}
-          <div className="hero-actions"><button className="primary-button" onClick={onAuth}>{copy.free}<ArrowRight size={18} /></button><a className="secondary-button" href="#tools">{copy.browse}</a></div>
-          <div className="landing-trust">{copy.trust.map((item, index) => { const Icon = [CreditCard, UserCircle, PlugsConnected, ShieldCheck][index]; return <span key={item}><Icon size={16} />{item}</span>; })}</div>
-        </div>
-        <div className="landing-orbit" id="platform" ref={heroOrbitRef} aria-label={isEn ? "OneShowTools connected AI workspace" : "OneShowTools 一站式 AI 工作平台"}>
-          <span className="orbit-haze" aria-hidden="true" />
-          <span className="orbit-track orbit-track-one" aria-hidden="true"><i /><i /></span>
-          <span className="orbit-track orbit-track-two" aria-hidden="true"><i /><i /></span>
-          <span className="orbit-track orbit-track-three" aria-hidden="true"><i /><i /></span>
-          <div className="orbit-core"><span className="orbit-aura" /><img src="/brand/oneshowtools-mark-512.png" alt="OneShowTools" /></div>
-          <div className="orbit-tool-layer" aria-live="off">
-            {heroToolCatalog.slice(0, 6).map(({ tool, label, detail, Icon, tone, asset }, index) => {
-              const name = tool ? (isEn ? tool.nameEn : tool.nameZh) : label;
-              const iconUrl = resolveToolIconUrl(tool, asset);
-              const content = <><span className={`orbit-card-icon tone-${tone}`}>{iconUrl ? <img src={iconUrl} alt="" /> : <Icon size={35} weight="duotone" />}</span><span className="orbit-card-copy"><strong>{name || label}</strong><small>{detail}</small><i aria-hidden="true"><b /><b /></i></span></>;
-              return <button
-                key={`orbit-slot-${index}`}
-                type="button"
-                data-orbit-card
-                className="orbit-card"
-                disabled={!tool}
-                onClick={tool ? () => onRun(tool) : undefined}
-              >{content}</button>;
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section id="tools" className="landing-section landing-hot-tools">
-        <header><div><h2>{copy.featured}</h2><p>{copy.featuredSub}</p></div><a href="#how">{copy.seeAll}<ArrowRight size={15} /></a></header>
-        <div className="landing-hot-list">{heroToolCatalog.slice(0, 6).map(({ tool, label, detail, Icon, tone, asset }, index) => {
-          const toolName = tool ? (isEn ? tool.nameEn : tool.nameZh) : label;
-          const iconUrl = resolveToolIconUrl(tool, asset);
-          return <button key={`hot-${index}-${tool?.id || label}`} type="button" disabled={!tool} onClick={tool ? () => onRun(tool) : undefined}>
-            <span className={`landing-hot-icon tone-${tone}`}>{iconUrl ? <img src={iconUrl} alt="" /> : <Icon size={38} weight="duotone" />}</span>
-            <span><strong>{toolName}</strong><small>{detail}</small></span><ArrowRight size={15} />
-            <em>{index < 2 ? (isEn ? "Popular" : "最热门") : index === 2 ? (isEn ? "New" : "新上线") : (isEn ? "Featured" : "推荐")}</em>
-          </button>;
-        })}</div>
-      </section>
-
-      <section className="landing-product-stories" aria-label={isEn ? "Featured OneShowTools products" : "OneShowTools 核心产品展示"}>
-        {copy.stories.map(([title, subtitle], index) => {
-          const target = index === 0
-            ? heroToolCatalog[0]?.tool
-            : index === 1
-              ? heroToolCatalog[1]?.tool
-              : null;
-          return <article className={`product-story story-${index + 1}`} key={title}>
-            <img src="/landing/creative-suite-triptych.webp" alt="" loading="lazy" decoding="async" />
-            <div>
-              <span>{index === 0 ? (isEn ? "FEATURED" : "核心体验") : "ONSHOWTOOLS"}</span>
-              <h2>{title}</h2>
-              <h3>{subtitle}</h3>
-              <ul>{landingStoryFeatures[index].map((feature) => <li key={feature}><CheckCircle size={12} weight="fill" />{feature}</li>)}</ul>
-              {target
-                ? <button type="button" onClick={() => onRun(target)}>{isEn ? "Try now" : "立即体验"}<ArrowRight size={13} /></button>
-                : <a href="#how">{isEn ? "See how it works" : "了解工作方式"}<ArrowRight size={13} /></a>}
-            </div>
-          </article>;
-        })}
-      </section>
-
-      <section className="landing-proof-bar" aria-label={isEn ? "OneShowTools platform facts" : "OneShowTools 平台数据"}>{copy.proof.map(([value, label], index) => { const Icon = [SquaresFour, UserCircle, CheckSquare, FolderOpen, Crown][index]; return <div key={`${value}-${label}`}><span><Icon size={21} weight="duotone" /></span><strong>{value}</strong><small>{label}</small></div>; })}</section>
-
-      <section className="landing-section landing-capabilities"><header><h2>{copy.why}</h2><p>{copy.whySub}</p></header><div className="landing-capability-mosaic">{copy.capabilityCards.map(([title, body], index) => <article key={title} className={`capability-card capability-${index + 1}`}><div><h3>{title}</h3><p>{body}</p></div><img src={["/dashboard/oneshowtools-ai-toolkit-900.webp", "/runtime/oneshow-runtime-platform.webp", "/landing-v2/ai-agent-robot.webp", "/credits/credits-coin-stack.webp", "/landing-v2/files-and-tasks.webp"][index]} alt="" loading="lazy" decoding="async" /></article>)}</div></section>
-
-      <section id="how" className="landing-section landing-how"><header><h2>{copy.stepsTitle}</h2><p>{copy.howSub}</p></header><div>{copy.steps.map(([title, body], index) => { const Icon = stepIcons[index]; return <article key={title}><span><Icon size={24} weight="duotone" /></span><div><h3>{title}</h3><p>{body}</p></div>{index < copy.steps.length - 1 && <ArrowRight className="step-arrow" size={18} />}</article>; })}</div></section>
-
-      <section id="pricing" className="landing-cta landing-cta-v2"><img src="/landing-v2/cta-ai-platform.webp" alt="" loading="lazy" decoding="async" /><div><h2>{copy.ctaTitle}</h2><p>{copy.ctaBody}</p><span><button onClick={onAuth}>{copy.free}<ArrowRight size={17} /></button><a href="#tools">{copy.browse}</a></span></div></section>
-      {manuals.length > 0 && <section id="resources" className="landing-section landing-resources"><header><div><span><BookOpenText size={18} weight="duotone" /></span><h2>{isEn ? "Product guides" : "产品使用资料"}</h2></div><p>{isEn ? "Step-by-step guides maintained by the OneShowTools team." : "由 OneShowTools 团队持续维护的产品使用说明。"}</p></header><div>{manuals.map((manual) => <a key={manual.toolId} href={manual.url || `/help/${manual.slug}`}><span><BookOpenText size={21} weight="duotone" /></span><div><strong>{isEn ? (manual.titleEn || manual.titleZh) : manual.titleZh}</strong><p>{isEn ? (manual.summaryEn || manual.summaryZh) : manual.summaryZh}</p></div><ArrowRight size={16} /></a>)}</div></section>}
-    </main>
-    <footer className="landing-footer"><div className="footer-brand"><Brand /><p>{copy.footer}</p></div><div><strong>{copy.product}</strong><a href="#tools">{copy.nav[0]}</a><a href="#platform">AI Runtime</a><a href="#agents">AI Agent</a></div><div><strong>{copy.resources}</strong><a href="#how">{copy.nav[3]}</a><button onClick={onAuth}>{isEn ? "Account" : "账户中心"}</button></div><div><strong>{copy.company}</strong><a href="https://www.oneshowailab.com/" target="_blank" rel="noreferrer">OneShow AI Lab</a></div><div><strong>{copy.support}</strong><button onClick={onAuth}>{t.login}</button><button onClick={onLocale}>{t.language}</button><a href="/legal/terms">{isEn ? "Terms" : "用户协议"}</a><a href="/legal/privacy">{isEn ? "Privacy" : "隐私政策"}</a><a href="/legal/credits">{isEn ? "Credits & refunds" : "积分与退款"}</a></div><div className="landing-footer-record"><span>© 2026 OneShowTools. All rights reserved.</span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2026052190号-2</a><a className="public-security-record" href="https://beian.mps.gov.cn/#/query/webSearch?code=33010602014865" target="_blank" rel="noopener noreferrer" aria-label="浙公网安备 33010602014865号，前往全国互联网安全管理服务平台查询"><img src="/gongan-beian.svg" alt="" />浙公网安备 33010602014865号</a></div></footer>
-  </div>;
-}
-
 function ToolManualPage({ slug, locale }) {
   const [state, setState] = useState({ loading: true, manual: null });
   const isEn = locale === "en";
@@ -2891,7 +2564,15 @@ export function App() {
   const routeTask = routeTaskId ? privateData.tasks.find((task) => task.id === routeTaskId) : null;
   const specialistCatalog = seoCatalogForTool(seoCatalog, routeTool);
   const activeCatalog = routeTool?.slug === "ai-writer" ? writingCatalog : (specialistCatalog || writingCatalog);
-  if (!session) return <Suspense fallback={<Loading locale={locale} />}>{routeTool ? <PublicToolShell tool={routeTool} catalog={activeCatalog} locale={locale} authenticated={false} onBack={leaveTool} onAuth={() => setAuthOpen(true)} onLocale={() => setLocale(locale === "en" ? "zh-CN" : "en")} /> : <GuestHome locale={locale} tools={tools} manuals={manuals} catalogStatus={catalogStatus} onReload={loadPublic} onAuth={() => setAuthOpen(true)} onLocale={() => setLocale(locale === "en" ? "zh-CN" : "en")} onRun={openTool} />}{authOpen && <AuthDialog locale={locale} registrationEnabled={health.registrationEnabled} smsAuthEnabled={health.smsAuthEnabled} onClose={() => setAuthOpen(false)} onAuthenticated={setSession} />}</Suspense>;
+  if (!session) {
+    const showAuth = () => setAuthOpen(true);
+    const toggleLocale = () => setLocale(locale === "en" ? "zh-CN" : "en");
+    return <Suspense fallback={<Loading locale={locale} />}>
+      {routeTool ? <PublicToolShell tool={routeTool} catalog={activeCatalog} locale={locale} authenticated={false} onBack={leaveTool} onAuth={showAuth} onLocale={toggleLocale} />
+        : <GuestHome locale={locale} tools={tools} manuals={manuals} categories={marketplaceCategories} labels={t} catalogStatus={catalogStatus} onReload={loadPublic} onAuth={showAuth} onLocale={toggleLocale} onRun={openTool} searchRelated={searchPublicTools} Brand={Brand} ToolIcon={ProductToolIcon} />}
+      {authOpen && <AuthDialog locale={locale} registrationEnabled={health.registrationEnabled} smsAuthEnabled={health.smsAuthEnabled} onClose={() => setAuthOpen(false)} onAuthenticated={setSession} />}
+    </Suspense>;
+  }
 
   const navGroups = [
     { items: [["dashboard", House]] },
