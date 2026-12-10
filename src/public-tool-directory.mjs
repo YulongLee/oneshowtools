@@ -1,3 +1,5 @@
+import { TOOL_SEARCH_CONTENT } from "../shared/tool-search-content.mjs";
+
 const preferredSlugs = [
   "ai-music-studio", "ai-outfit-changer", "food-nutrition-analyzer", "image-text-editor",
   "word-immersion", "product-kill-line-analyzer",
@@ -39,7 +41,7 @@ export function matchPublicTools(tools, query, suggestions = []) {
     .map((item, index) => [item.slug, index]));
   return tools.map((tool) => {
     const names = [tool.nameZh, tool.nameEn, tool.slug].map(compact);
-    const aliases = (taskAliases[tool.slug] || "").split("|").map(compact).filter(Boolean);
+    const aliases = [...(taskAliases[tool.slug] || "").split("|"), ...(TOOL_SEARCH_CONTENT[tool.slug]?.keywords || [])].map(compact).filter(Boolean);
     const searchable = [compact(tool.descriptionZh), compact(tool.descriptionEn), ...aliases];
     let score = 0;
     if (names.some((name) => name === term)) score = 300;

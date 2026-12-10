@@ -1,68 +1,92 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { CORE_TOOLS, TARGET_KEYWORDS, injectSeoDocument, llmsText, pageSeo, sitemapXml } from "../shared/public-seo.mjs";
+import { CORE_TOOLS, TARGET_KEYWORDS, injectSeoDocument, llmsText, pageSeo, publicToolList, seoDiscovery, sitemapXml } from "../shared/public-seo.mjs";
+import { HOME_KEYWORDS, INTERVIEW_URL, TOOL_SEARCH_CONTENT } from "../shared/tool-search-content.mjs";
+import { matchPublicTools } from "../src/public-tool-directory.mjs";
 
-test("homepage SEO targets the canonical OneShowTools domain and twenty mapped keywords", async () => {
-  const source = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /gameforcast\.top/);
-  assert.match(source, /https:\/\/oneshowtools\.com\//);
+const template = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const render = (path, tools = CORE_TOOLS, manuals = [], options) => injectSeoDocument(template, path, tools, manuals, options);
+const schemas = (html) => [...html.matchAll(/<script[^>]*type="application\/ld\+json">([^<]+)<\/script>/g)].map((match) => JSON.parse(match[1]));
+
+test("all twenty planned keywords have exactly one primary destination, and each tool phrase matches site search", () => {
   assert.equal(TARGET_KEYWORDS.length, 20);
   assert.equal(new Set(TARGET_KEYWORDS).size, 20);
-  const page = pageSeo("/", CORE_TOOLS);
-  assert.match(page.title, /在线 AI 工具箱/);
-});
-
-test("server-rendered homepage exposes crawlable content, links, social metadata and JSON-LD", async () => {
-  const source = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const html = injectSeoDocument(source, "/", CORE_TOOLS);
-  assert.match(html, /<h1>在线 AI 工具箱/);
-  assert.match(html, /href="\/tools\/food-nutrition-analyzer"/);
-  assert.match(html, /property="og:title"/);
-  assert.match(html, /name="twitter:card"/);
-  assert.match(html, /application\/ld\+json/);
-  assert.match(html, /"@type":"Organization"/);
-  assert.match(html, /"@type":"ItemList"/);
-});
-
-test("each core tool receives unique metadata, a canonical URL and WebApplication schema", async () => {
-  const source = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const titles = new Set();
-  for (const tool of CORE_TOOLS) {
-    const html = injectSeoDocument(source, `/tools/${tool.slug}`, CORE_TOOLS);
-    const title = html.match(/<title>(.*?)<\/title>/)?.[1];
-    assert.ok(title);
-    assert.equal(titles.has(title), false, `duplicate title for ${tool.slug}`);
-    titles.add(title);
-    assert.match(html, new RegExp(`canonical" href="https://oneshowtools\\.com/tools/${tool.slug}`));
-    assert.match(html, /"@type":"WebApplication"/);
-    assert.match(html, new RegExp(`<h1>${tool.nameZh.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+  const home = render("/");
+  for (const keyword of HOME_KEYWORDS) assert.ok(home.includes(keyword), keyword);
+  for (const [slug, guide] of Object.entries(TOOL_SEARCH_CONTENT)) {
+    const html = render("/tools/" + slug);
+    for (const keyword of guide.keywords) {
+      assert.ok(html.includes(keyword), keyword);
+      assert.equal(matchPublicTools(CORE_TOOLS, keyword)[0]?.slug, slug, keyword);
+    }
   }
 });
 
-test("database tool records retain curated SEO keywords when no override is supplied", async () => {
-  const source = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const html = injectSeoDocument(source, "/tools/food-nutrition-analyzer", [{
-    slug: "food-nutrition-analyzer",
-    name_zh: "AI 食物热量分析",
-    description_zh: "后台维护的产品说明",
-  }]);
-  assert.match(html, /<title>拍照识别食物热量｜AI 食物热量分析 - OneShowTools<\/title>/);
-  assert.match(html, /<h1>AI 食物热量分析：拍照识别食物热量<\/h1>/);
-  assert.doesNotMatch(html, /在线在线/);
+test("the authoritative catalog controls homepage, sitemap, llms files and related links without phantom tools", () => {
+  const active = CORE_TOOLS.find((tool) => tool.slug === "value-ranking-tool");
+  const absent = CORE_TOOLS.find((tool) => tool.slug === "product-kill-line-analyzer");
+  const tools = [active, { ...absent, active: 0 }, { slug: "fortune-cat", publicationState: "testing" }];
+  const manuals = [{ slug: active.slug, titleZh: "时长和费用整理说明", updatedAt: Date.UTC(2026, 11, 10) }, { slug: absent.slug }];
+  assert.equal(publicToolList([]).length, 0);
+  for (const document of [render("/", tools), render("/tools/" + active.slug, tools), sitemapXml(tools, manuals), llmsText(tools, true)]) {
+    assert.doesNotMatch(document, /\/tools\/(?:product-kill-line-analyzer|fortune-cat)/);
+  }
+  assert.match(sitemapXml(tools, manuals), /\/help\/value-ranking-tool/);
+  assert.match(sitemapXml(tools, manuals), /<lastmod>2026-12-10T00:00:00\.000Z<\/lastmod>/);
+  assert.doesNotMatch(sitemapXml(tools), /<changefreq>|<priority>|2026-11-06/);
 });
 
-test("sitemap, robots and llms discovery files expose public pages without old-domain references", async () => {
-  const sitemap = await readFile(new URL("../public/sitemap.xml", import.meta.url), "utf8");
+test("distinct tool pages have useful content, precise schema features and canonical URLs", () => {
+  const titles = new Set();
+  for (const tool of CORE_TOOLS.filter((item) => item.runtimeKind !== "external-link")) {
+    const path = "/tools/" + tool.slug;
+    const page = pageSeo(path);
+    const html = render(path);
+    assert.ok(!titles.has(page.title), page.title);
+    titles.add(page.title);
+    assert.ok(html.includes('rel="canonical" href="https://oneshowtools.com' + path + '"'));
+    const app = schemas(html).find((entity) => entity["@type"] === "WebApplication");
+    assert.ok(app);
+    assert.equal(app["@id"], "https://oneshowtools.com" + path + "#app");
+    const guide = TOOL_SEARCH_CONTENT[tool.slug];
+    if (guide) {
+      assert.deepEqual(app.featureList, guide.features);
+      assert.ok(html.includes(guide.example));
+      assert.ok(html.includes(guide.answer));
+    }
+    assert.doesNotMatch(html, /name="keywords"|FAQPage|HowTo/);
+  }
+  assert.equal(schemas(render("/")).find((item) => item["@type"] === "CollectionPage").mainEntity.itemListElement.length, CORE_TOOLS.length - 1);
+});
+
+test("missing tools, private views, external redirects and legal pages get distinct metadata", () => {
+  const missing = "/tools/never-published";
+  assert.equal(pageSeo(missing).status, 404);
+  assert.equal(pageSeo(missing, [], [], { adminPreview: true }).status, 200);
+  for (const html of [render(missing), render("/admin"), render("/", CORE_TOOLS, [], { privateView: true })]) {
+    assert.match(html, /content="noindex,follow"/);
+    assert.doesNotMatch(html, /rel="canonical"|application\/ld\+json/);
+  }
+  assert.doesNotMatch(render(missing), /<h1>OneShowTools 在线 AI 工具箱/);
+  const privacy = render("/legal/privacy");
+  assert.match(privacy, /<h1>OneShowTools 隐私政策<\/h1>/);
+  assert.match(privacy, /我们处理的信息/);
+  const interview = pageSeo("/tools/interview-assistant");
+  assert.equal(interview.redirect, INTERVIEW_URL);
+  assert.doesNotMatch(sitemapXml(), /\/tools\/interview-assistant/);
+  assert.match(llmsText(), /https:\/\/mianshiwen\.cn\//);
+  assert.match(render("/"), /href="https:\/\/mianshiwen\.cn\/"/);
+});
+
+test("crawler files declare the right content types and preserve private path exclusions", async () => {
   const robots = await readFile(new URL("../public/robots.txt", import.meta.url), "utf8");
-  const llms = await readFile(new URL("../public/llms.txt", import.meta.url), "utf8");
-  assert.match(sitemap, /product-kill-line-analyzer/);
-  assert.match(sitemap, /value-ranking-tool/);
   assert.match(robots, /Sitemap: https:\/\/oneshowtools\.com\/sitemap\.xml/);
-  assert.match(robots, /User-agent: GPTBot\nAllow: \//);
+  assert.match(robots, /User-agent: OAI-SearchBot/);
+  assert.match(robots, /Disallow: \/admin\nDisallow: \/api\//);
   assert.match(robots, /User-agent: CCBot\nDisallow: \//);
-  assert.match(llms, /^# OneShowTools/m);
-  assert.match(llms, /## 核心工具/);
-  assert.match(llmsText(CORE_TOOLS, true), /## 关键事实/);
-  assert.equal(sitemapXml(CORE_TOOLS).includes("gameforcast.top"), false);
+  assert.equal(seoDiscovery("/sitemap.xml").type, "application/xml; charset=utf-8");
+  assert.equal(seoDiscovery("/llms.txt").type, "text/plain; charset=utf-8");
+  assert.match(seoDiscovery("/llms-full.txt").body, /## 关键事实/);
+  assert.doesNotMatch(render("/"), /gameforcast\.top/);
 });

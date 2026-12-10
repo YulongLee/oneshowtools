@@ -60,6 +60,20 @@ test("never leaves the directly served app shell on a stale deployment", async (
   assert.equal(response.headers.get("pragma"), "no-cache");
 });
 
+test("Sites responds to crawler discovery and missing tool URLs without serving a homepage duplicate", async () => {
+  const template = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const env = { ASSETS: { fetch: async (request) => new URL(request.url).pathname === "/index.html"
+    ? new Response(template, { headers: { "content-type": "text/html; charset=utf-8" } })
+    : new Response(null, { status: 404 }) } };
+  const sitemap = await worker.fetch(new Request("https://example.test/sitemap.xml"), env);
+  assert.match(sitemap.headers.get("content-type"), /^application\/xml/);
+  assert.doesNotMatch(await sitemap.text(), /\/tools\/interview-assistant/);
+  const missing = await worker.fetch(new Request("https://example.test/tools/never-published"), env);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("x-robots-tag"), "noindex, follow");
+  assert.match(await missing.text(), /页面暂不可用/);
+});
+
 test("static app shell disables stale browser and edge caching", async () => {
   const headersFile = await readFile(new URL("../public/_headers", import.meta.url), "utf8");
   assert.match(headersFile, /^\/\s*\n\s+Cache-Control: no-cache, no-store, must-revalidate/m);

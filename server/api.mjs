@@ -456,7 +456,7 @@ function storefrontTools(request) {
     });
 }
 
-function toolIsAccessible(slug, request) {
+export function toolIsAccessible(slug, request) {
   const tool = db.prepare(`${toolSelect()} WHERE slug = ?`).get(slug);
   if (!tool) return false;
   if (tool.active) return true;

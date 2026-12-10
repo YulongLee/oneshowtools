@@ -1,0 +1,12 @@
+.public-tool-guide {
+  max-width: 1056px; width: 100%; margin: 32px auto 0; padding: clamp(16px, 4vw, 32px);
+  border: 1px solid #dce3eb; border-radius: 16px; background: #fff; color: #48566a;
+  line-height: 1.75; overflow-wrap: anywhere; line-break: strict;
+}
+.public-tool-guide h2 { margin: 0 0 12px; color: #182438; font-size: clamp(20px,3vw,28px); line-height: 1.35; }
+.public-tool-guide h3 { margin: 0 0 8px; color: #182438; font-size: 17px; }
+.public-tool-guide p { margin: 0; }
+.public-tool-guide :is(section,nav) { margin-top: 20px; }
+.public-tool-guide ol { margin: 0 0 8px; padding-inline-start: 24px; }
+.public-tool-guide nav ul { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 0; padding: 0; }
+.public-tool-guide a { color: #175bc7; text-underline-offset: 3px; }

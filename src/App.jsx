@@ -16,9 +16,10 @@ import {
 } from "@phosphor-icons/react";
 import { SupportWidget } from "./SupportWidget.jsx";
 import { GuestHome } from "./GuestHome.jsx";
+import { PublicToolGuide } from "./PublicToolGuide.jsx";
 import { LEGAL_VERSION } from "./LegalPage.jsx";
 import "./workbench.css";
-import { SITE_URL, pageSeo } from "../shared/public-seo.mjs";
+import { SITE_URL, pageSeo, toolPublicHref } from "../shared/public-seo.mjs";
 
 const SeoAgentWorkspace = lazy(() => import("./SeoAgentWorkspace.jsx").then((module) => ({ default: module.SeoAgentWorkspace })));
 const MusicStudio = lazy(() => import("./MusicStudio.jsx").then((module) => ({ default: module.MusicStudio })));
@@ -88,11 +89,9 @@ function ToolPrice({ tool, locale = "zh-CN", withUnit = true }) {
     : <span className="tool-price"><Coins size={14} />{tool.creditCost}{withUnit ? (locale === "en" ? " Credits" : " 积分/次") : ""}</span>;
 }
 function safeExternalToolUrl(tool) {
-  if (tool?.runtimeKind !== "external-link" || !tool?.runtimeUrl) return "";
-  try {
-    const target = new URL(tool.runtimeUrl);
-    return target.protocol === "https:" && target.hostname === "mianshiwen.cn" ? target.href : "";
-  } catch { return ""; }
+  if (!tool) return "";
+  const href = toolPublicHref(tool);
+  return href.startsWith("https://") ? href : "";
 }
 function ExternalToolRedirect({ tool, locale, onBack }) {
   const target = safeExternalToolUrl(tool);
@@ -1101,9 +1100,9 @@ function ToolPage({ tool, catalog, task, historyTasks, allTasks = [], locale, au
   </div>;
 }
 
-function PublicToolShell({ tool, catalog, locale, authenticated, onBack, onAuth, onLocale, onCompleted }) {
+function PublicToolShell({ tool, tools, catalog, locale, authenticated, onBack, onAuth, onLocale, onCompleted }) {
   const t = dictionary[locale];
-  return <div className="guest-shell"><header className="guest-header"><Brand /><nav><button onClick={onBack}>{t.marketplace}</button><span>{locale === "en" ? tool.nameEn : tool.nameZh}</span></nav><div><button className="locale-button" onClick={onLocale}><Translate size={17} />{t.language}</button><button className="primary-button" onClick={onAuth}>{t.login}</button></div></header><main className="public-tool-main"><ToolPage tool={tool} catalog={catalog} locale={locale} authenticated={authenticated} onBack={onBack} onAuth={onAuth} onCompleted={onCompleted} /></main></div>;
+  return <div className="guest-shell"><header className="guest-header"><Brand /><nav><button onClick={onBack}>{t.marketplace}</button><span>{locale === "en" ? tool.nameEn : tool.nameZh}</span></nav><div><button className="locale-button" onClick={onLocale}><Translate size={17} />{t.language}</button><button className="primary-button" onClick={onAuth}>{t.login}</button></div></header><main className="public-tool-main"><ToolPage tool={tool} catalog={catalog} locale={locale} authenticated={authenticated} onBack={onBack} onAuth={onAuth} onCompleted={onCompleted} /><PublicToolGuide tool={tool} tools={tools} /></main></div>;
 }
 
 function TaskRow({ task, locale, onCancel }) {
@@ -2297,7 +2296,7 @@ export function App() {
   const [privateData, setPrivateData] = useState({ dashboard: null, runtime: null, credits: null, billing: null, tasks: [], files: [], projects: [], favorites: [], favoriteCollections: [], favoriteCounts: { tool: 0, file: 0, prompt: 0, material: 0 }, fileQuota: { used: 0, limit: 100, remaining: 100 } });
   const [query, setQuery] = useState("");
   const [authOpen, setAuthOpen] = useState(() => Boolean(new URLSearchParams(location.search).get("resetToken")));
-  const [routeSlug, setRouteSlug] = useState(() => location.pathname.match(/^\/tools\/([^/]+)$/)?.[1] || null);
+  const [routeSlug, setRouteSlug] = useState(() => location.pathname.match(/^\/tools\/([^/]+)\/?$/)?.[1] || null);
   const [routeTaskId, setRouteTaskId] = useState(() => new URLSearchParams(location.search).get("task"));
   const [toast, setToast] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("ost_sidebar_collapsed") === "1");
@@ -2364,8 +2363,12 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = locale;
     localStorage.setItem("ost_locale", locale);
-    const page = pageSeo(routeSlug ? `/tools/${routeSlug}` : "/", tools);
-    const canonicalUrl = `${SITE_URL}${page.pathname === "/" ? "/" : page.pathname}`;
+    if (catalogStatus !== "ready" && !session) return;
+    const params = new URLSearchParams(location.search);
+    const privateView = ["task", "view", "resetToken", "auth"].some((key) => params.has(key));
+    if (location.pathname.startsWith("/help/")) return;
+    const page = pageSeo(location.pathname, tools, [], { privateView });
+    const canonicalUrl = page.redirect || SITE_URL + page.pathname;
     document.title = page.title;
     const setMeta = (selector, attribute, value) => {
       let element = document.head.querySelector(selector);
@@ -2382,10 +2385,19 @@ export function App() {
     setMeta('meta[property="og:title"]', "content", page.title);
     setMeta('meta[property="og:description"]', "content", page.description);
     setMeta('meta[property="og:url"]', "content", canonicalUrl);
+    setMeta('meta[name="twitter:title"]', "content", page.title);
+    setMeta('meta[name="twitter:description"]', "content", page.description);
+    setMeta('meta[name="robots"]', "content", page.noindex ? "noindex,follow" : "index,follow");
     let canonical = document.head.querySelector('link[rel="canonical"]');
-    if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
-    canonical.href = canonicalUrl;
-  }, [locale, routeSlug, tools]);
+    if (page.noindex && !page.redirect) canonical?.remove();
+    else {
+      if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+      canonical.href = canonicalUrl;
+    }
+    for (const element of document.head.querySelectorAll("script.ost-public-schema")) {
+      if (element.dataset.page !== page.pathname || page.noindex) element.remove();
+    }
+  }, [locale, routeSlug, routeTaskId, view, tools, session, catalogStatus]);
   useEffect(() => { localStorage.setItem("ost_sidebar_collapsed", sidebarCollapsed ? "1" : "0"); }, [sidebarCollapsed]);
   useEffect(() => {
     const authStatus = new URLSearchParams(location.search).get("auth");
@@ -2410,7 +2422,7 @@ export function App() {
   }, []);
   useEffect(() => {
     const updateRoute = () => {
-      const slug = location.pathname.match(/^\/tools\/([^/]+)$/)?.[1] || null;
+      const slug = location.pathname.match(/^\/tools\/([^/]+)\/?$/)?.[1] || null;
       setRouteSlug(slug);
       setRouteTaskId(new URLSearchParams(location.search).get("task"));
       if (slug) setView("tool");
@@ -2419,13 +2431,13 @@ export function App() {
     return () => window.removeEventListener("popstate", updateRoute);
   }, []);
   useEffect(() => {
-    if (session === undefined || !routeSlug || tools.some((tool) => tool.slug === routeSlug)) return;
+    if (!session || catalogStatus !== "ready" || !routeSlug || tools.some((tool) => tool.slug === routeSlug)) return;
     history.replaceState({}, "", session ? "/?view=marketplace" : "/#tools");
     setRouteSlug(null);
     setRouteTaskId(null);
     setView(session ? "marketplace" : "dashboard");
     setToast(locale === "en" ? "This tool is not currently available." : "该工具暂未上线，请先使用已开放的工具。");
-  }, [locale, routeSlug, session, tools]);
+  }, [locale, routeSlug, session, tools, catalogStatus]);
   useEffect(() => { if (!toast) return undefined; const timer = setTimeout(() => setToast(""), 3500); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => {
     const normalized = query.trim();
@@ -2557,8 +2569,8 @@ export function App() {
   const openBillingPortal = async () => { try { const result = await api("/api/billing/portal", { method: "POST" }); location.assign(result.url); } catch { setToast(t.billingUnavailable); } };
 
   if (session === undefined) return <Loading locale={locale} />;
-  const manualSlug = location.pathname.match(/^\/help\/([^/]+)$/)?.[1];
-  if (manualSlug) return <ToolManualPage slug={decodeURIComponent(manualSlug)} locale={locale} />;
+  const manualSlug = location.pathname.match(/^\/help\/([a-z0-9-]+)\/?$/)?.[1];
+  if (manualSlug) return <ToolManualPage slug={manualSlug} locale={locale} />;
   const favorites = privateData.favorites.filter((item) => item.itemType === "tool").map((item) => item.itemId);
   const routeTool = routeSlug ? tools.find((tool) => tool.slug === routeSlug) : null;
   const routeTask = routeTaskId ? privateData.tasks.find((task) => task.id === routeTaskId) : null;
@@ -2568,7 +2580,8 @@ export function App() {
     const showAuth = () => setAuthOpen(true);
     const toggleLocale = () => setLocale(locale === "en" ? "zh-CN" : "en");
     return <Suspense fallback={<Loading locale={locale} />}>
-      {routeTool ? <PublicToolShell tool={routeTool} catalog={activeCatalog} locale={locale} authenticated={false} onBack={leaveTool} onAuth={showAuth} onLocale={toggleLocale} />
+      {routeTool ? <PublicToolShell tool={routeTool} tools={tools} catalog={activeCatalog} locale={locale} authenticated={false} onBack={leaveTool} onAuth={showAuth} onLocale={toggleLocale} />
+        : location.pathname.startsWith("/tools/") ? <main className="public-tool-guide"><h1>{locale === "en" ? "Tool unavailable" : "工具暂不可用"}</h1><p>{catalogStatus === "error" ? (locale === "en" ? "The tool directory could not be loaded." : "暂时无法加载工具目录。") : (locale === "en" ? "This tool may not be published, or the address has changed." : "该工具可能尚未公开，或访问地址已变更。")}</p>{catalogStatus === "error" && <button type="button" onClick={loadPublic}>{locale === "en" ? "Retry" : "重新加载"}</button>} <a href="/#tools">{t.backToMarket}</a></main>
         : <GuestHome locale={locale} tools={tools} manuals={manuals} categories={marketplaceCategories} labels={t} catalogStatus={catalogStatus} onReload={loadPublic} onAuth={showAuth} onLocale={toggleLocale} onRun={openTool} searchRelated={searchPublicTools} Brand={Brand} ToolIcon={ProductToolIcon} />}
       {authOpen && <AuthDialog locale={locale} registrationEnabled={health.registrationEnabled} smsAuthEnabled={health.smsAuthEnabled} onClose={() => setAuthOpen(false)} onAuthenticated={setSession} />}
     </Suspense>;

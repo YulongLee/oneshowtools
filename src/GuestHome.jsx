@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, BookOpenText, MagnifyingGlass, Play, Pause, SquaresFour, UserFocus, Waveform, X } from "@phosphor-icons/react";
 import { matchPublicTools, orderPublicTools } from "./public-tool-directory.mjs";
+import { HOME_ANSWER, toolPublicHref } from "../shared/public-seo.mjs";
 import "./guest-home.css";
 
 const copyByLanguage = {
@@ -50,7 +51,7 @@ const navTargets = ["#tools", "#platform", "#agents", "#how", "#pricing"];
 const PAGE_SIZE = 12;
 
 function ToolLink({ tool, onRun, className, children }) {
-  return <a className={className} href={`/tools/${encodeURIComponent(tool.slug)}`} onClick={(event) => {
+  return <a className={className} href={toolPublicHref(tool)} onClick={(event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     onRun(tool);
@@ -227,7 +228,7 @@ export function GuestHome({ locale, tools, manuals, categories, labels, catalogS
         {catalogReady && matches.length > limit && <button className="home-button home-secondary home-more" type="button" onClick={() => setLimit((current) => current + PAGE_SIZE)}>{copy.load}<ArrowDown size={16} /></button>}
       </section>
       <section className="home-work"><div className="home-wrap home-section">
-        <header className="home-section-heading"><div><h2>{copy.workTitle}</h2><p>{copy.workIntro}</p></div></header>
+        <header className="home-section-heading"><div><h2>{isEn ? copy.workTitle : "OneShowTools 在线 AI 工具箱"}</h2><p>{isEn ? copy.workIntro : HOME_ANSWER}</p></div></header>
         <div className="home-feature-grid">{copy.features.map(([id, title, body]) => <article id={id} key={id}><h3>{title}</h3><p>{body}</p></article>)}</div>
       </div></section>
       <section id="how" className="home-wrap home-section">

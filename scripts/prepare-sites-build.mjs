@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { seoDiscovery } from "../shared/public-seo.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -28,5 +29,8 @@ await build({
   external: ["node:*"],
 });
 copyFileSync(hosting, path.join(dist, ".openai", "hosting.json"));
+for (const file of ["sitemap.xml", "llms.txt", "llms-full.txt"]) {
+  writeFileSync(path.join(dist, "client", file), seoDiscovery("/" + file).body);
+}
 
 console.log("Prepared Sites build: dist/server/index.js and dist/.openai/hosting.json");

@@ -1,25 +1,18 @@
 User-agent: *
-Allow: /
-Disallow: /admin
-Disallow: /api/
-
-User-agent: GPTBot
-Allow: /
-
 User-agent: OAI-SearchBot
-Allow: /
-
 User-agent: ChatGPT-User
-Allow: /
-
+User-agent: GPTBot
 User-agent: ClaudeBot
-Allow: /
-
+User-agent: Claude-SearchBot
+User-agent: Claude-User
 User-agent: PerplexityBot
-Allow: /
-
+User-agent: Perplexity-User
 User-agent: Google-Extended
 Allow: /
+Allow: /api/tools$
+Allow: /api/tools/*/icon
+Disallow: /admin
+Disallow: /api/
 
 User-agent: CCBot
 Disallow: /

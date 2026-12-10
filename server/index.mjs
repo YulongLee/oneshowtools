@@ -3,13 +3,14 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { Readable } from "node:stream";
-import { handleApi } from "./api.mjs";
+import { handleApi, toolIsAccessible } from "./api.mjs";
 import { requestedByteRange } from "./byte-range.mjs";
 import { handlePromotionRedirect } from "./promotion-center.mjs";
 import { getServerConfig, validateServerConfig } from "./config.mjs";
 import { startWorker, stopWorker } from "./jobs.mjs";
 import { db } from "./database.mjs";
-import { injectSeoDocument } from "../shared/public-seo.mjs";
+import { listPublicToolManuals } from "./tool-manuals.mjs";
+import { injectSeoDocument, pageSeo, seoDiscovery } from "../shared/public-seo.mjs";
 
 const projectRoot = resolve(import.meta.dirname, "..");
 const clientRoot = resolve(projectRoot, "dist/client");
@@ -30,6 +31,8 @@ const mimeTypes = {
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".mp3": "audio/mpeg",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 const startupConfig = getServerConfig(process.env.APP_URL || `http://${host}:${port}`);
@@ -61,13 +64,15 @@ async function sendResponse(res, response) {
 
 function publicToolsForSeo() {
   return db.prepare(`SELECT slug, name_zh AS nameZh, description_zh AS descriptionZh,
-    credit_cost AS creditCost FROM tools WHERE active = 1 ORDER BY name_zh`).all();
+    credit_cost AS creditCost, runtime_kind AS runtimeKind, runtime_url AS runtimeUrl
+    FROM tools WHERE active = 1 ORDER BY name_zh`).all();
 }
 
-async function serveFile(req, res, pathname) {
+async function serveFile(req, res, url) {
+  const { pathname, searchParams } = url;
   const requested = pathname === "/" ? "/index.html" : pathname;
   const candidate = resolve(clientRoot, `.${requested}`);
-  const safe = candidate.startsWith(clientRoot);
+  const safe = candidate.startsWith(clientRoot + "/");
   const target = safe && existsSync(candidate) ? candidate : resolve(clientRoot, "index.html");
   if (!existsSync(target)) return false;
   res.statusCode = 200;
@@ -76,7 +81,21 @@ async function serveFile(req, res, pathname) {
   if (target === resolve(clientRoot, "index.html")) {
     const html = await readFile(target, "utf8");
     res.setHeader("cache-control", "no-cache, no-store, must-revalidate");
-    res.end(injectSeoDocument(html, pathname, publicToolsForSeo()));
+    const tools = publicToolsForSeo();
+    const manuals = pathname.startsWith("/help/") ? listPublicToolManuals() : [];
+    const privateView = ["task", "view", "resetToken", "auth"].some((key) => searchParams.has(key));
+    const slug = pathname.match(/^\/tools\/([a-z0-9-]+)\/?$/)?.[1];
+    const adminPreview = Boolean(slug && !tools.some((tool) => tool.slug === slug) && toolIsAccessible(slug, toRequest(req)));
+    const options = { privateView, adminPreview };
+    const page = pageSeo(pathname, tools, manuals, options);
+    if (page.redirect && ["GET", "HEAD"].includes(req.method)) {
+      res.writeHead(301, { location: page.redirect });
+      res.end();
+      return true;
+    }
+    res.statusCode = page.status || 200;
+    if (page.noindex) res.setHeader("x-robots-tag", "noindex, follow");
+    res.end(req.method === "HEAD" ? undefined : injectSeoDocument(html, pathname, tools, manuals, options));
     return true;
   }
   if (extname(target) === ".mp3") {
@@ -113,7 +132,12 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/")) {
       return sendResponse(res, await handleApi(toRequest(req)));
     }
-    if (!await serveFile(req, res, url.pathname)) {
+    if (["GET", "HEAD"].includes(req.method) && ["/sitemap.xml", "/llms.txt", "/llms-full.txt"].includes(url.pathname)) {
+      const discovery = seoDiscovery(url.pathname, publicToolsForSeo(), url.pathname === "/sitemap.xml" ? listPublicToolManuals() : []);
+      res.writeHead(200, { "content-type": discovery.type, "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" });
+      return res.end(req.method === "HEAD" ? undefined : discovery.body);
+    }
+    if (!await serveFile(req, res, url)) {
       res.statusCode = 404;
       res.end("Run npm run build before starting the production server.");
     }

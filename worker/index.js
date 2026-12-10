@@ -5,7 +5,7 @@ import { error, json, readJson } from "./lib/http.js";
 import { normalizeLocale } from "./lib/locale.js";
 import { billingRepository, identityRepository } from "./lib/repositories.js";
 import { handleToolContract } from "./lib/tool-contract.js";
-import { CORE_TOOLS, injectSeoDocument } from "../shared/public-seo.mjs";
+import { CORE_TOOLS, injectSeoDocument, pageSeo, seoDiscovery } from "../shared/public-seo.mjs";
 
 const securityHeaders = {
   "content-security-policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com",
@@ -19,13 +19,19 @@ const freshShellHeaders = {
   expires: "0",
 };
 
-async function withFreshAppShell(response, pathname = "/") {
+async function withFreshAppShell(response, request) {
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(securityHeaders)) headers.set(key, value);
   for (const [key, value] of Object.entries(freshShellHeaders)) headers.set(key, value);
   if (response.headers.get("content-type")?.includes("text/html")) {
-    const html = await response.text();
-    return new Response(injectSeoDocument(html, pathname, CORE_TOOLS), { status: response.status, headers });
+    const { pathname, searchParams } = new URL(request.url);
+    const options = { privateView: ["task", "view", "resetToken", "auth"].some((key) => searchParams.has(key)) };
+    const page = pageSeo(pathname, CORE_TOOLS, [], options);
+    if (page.redirect) return new Response(null, { status: 301, headers: { location: page.redirect } });
+    if (page.noindex) headers.set("x-robots-tag", "noindex, follow");
+    headers.delete("content-length");
+    const html = request.method === "HEAD" ? null : injectSeoDocument(await response.text(), pathname, CORE_TOOLS, [], options);
+    return new Response(html, { status: page.status || response.status, headers });
   }
   return new Response(response.body, { status: response.status, headers });
 }
@@ -159,22 +165,27 @@ export default {
       return new Response(response.body, { status: response.status, headers: secured });
     }
 
+    const getOrHead = ["GET", "HEAD"].includes(request.method);
+    const discovery = getOrHead && seoDiscovery(url.pathname);
+    if (discovery) return new Response(request.method === "HEAD" ? null : discovery.body, {
+      headers: { "content-type": discovery.type, "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" },
+    });
     const assetResponse = await env.ASSETS.fetch(request);
-    const acceptsHtml = request.headers.get("accept")?.includes("text/html");
+    const acceptsHtml = request.headers.get("accept")?.includes("text/html") || /^\/(?:tools|legal|help)(?:\/|$)/.test(url.pathname);
 
     if (assetResponse.status !== 404) {
-      if (acceptsHtml && assetResponse.headers.get("content-type")?.includes("text/html")) {
-        return withFreshAppShell(assetResponse, url.pathname);
+      if (getOrHead && assetResponse.headers.get("content-type")?.includes("text/html")) {
+        return withFreshAppShell(assetResponse, request);
       }
       return assetResponse;
     }
 
-    if (!acceptsHtml || !["GET", "HEAD"].includes(request.method)) return assetResponse;
+    if (!acceptsHtml || !getOrHead) return assetResponse;
 
     const indexUrl = new URL(request.url);
     indexUrl.pathname = "/index.html";
     indexUrl.search = "";
     const fallback = await env.ASSETS.fetch(new Request(indexUrl, request));
-    return withFreshAppShell(fallback, url.pathname);
+    return withFreshAppShell(fallback, request);
   },
 };
