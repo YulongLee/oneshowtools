@@ -34,11 +34,11 @@ test("shared tools use the commercial hero, journey, and responsive workspace sh
 });
 
 test("public homepage lets the search input shrink and stacks the directory on narrow screens", () => {
-  assert.match(homeStyles, /\.home-tool-search \{[^}]*grid-template-columns: 20px minmax\(0,1fr\) auto auto/);
-  assert.match(homeStyles, /\.home-tool-search input \{ min-width: 0/);
-  assert.match(homeStyles, /@media \(max-width: 660px\)[\s\S]*\.home-hero-inner, \.home-hero-no-preview \{ grid-template-columns: minmax\(0,1fr\)/);
-  assert.match(homeStyles, /\.home-tool-grid, \.home-feature-grid, \.home-steps, \.home-guides \{ grid-template-columns: minmax\(0,1fr\)/);
-  assert.doesNotMatch(homeStyles, /overflow-x:\s*(hidden|clip)/);
+  assert.match(homeStyles, /\.landing-search \{[^}]*grid-template-columns: auto minmax\(0,1fr\) auto auto/);
+  assert.match(homeStyles, /\.landing-search input \{ min-width: 0/);
+  assert.match(homeStyles, /@media \(max-width: 900px\)[\s\S]*\.landing-hero \{[^}]*grid-template-columns: minmax\(0,1fr\)/);
+  assert.match(homeStyles, /\.home-tool-grid \{ grid-template-columns: minmax\(0,1fr\)/);
+  assert.doesNotMatch(homeStyles, /\.commercial-home main \{[^}]*overflow-x:\s*(hidden|clip)/);
 });
 
 test("marketplace marquee stays inside the available workspace width", () => {
@@ -74,14 +74,17 @@ test("desktop workspace navigation can collapse without affecting the mobile doc
   assert.match(styles, /@media \(max-width: 600px\)[\s\S]*\.sidebar-toggle \{ display:none; \}/);
 });
 
-test("public homepage uses real catalog states and static product examples", () => {
+test("original branded homepage retains live catalog discovery and reduced-motion support", () => {
   assert.match(appSource, /<GuestHome locale=\{locale\} tools=\{tools\}/);
   assert.match(homeSource, /catalogStatus === "loading"/);
   assert.match(homeSource, /catalogStatus === "error"/);
   assert.match(homeSource, /onClick=\{onReload\}/);
   assert.match(homeSource, /copy\.noMatch/);
   assert.match(homeSource, /copy\.totalLabel\(publicTools\.length\)/);
-  assert.match(homeSource, /<audio ref=\{audio\} preload="none" src="\/landing\/city-after-dark-preview\.mp3"/);
-  assert.match(homeSource, /换装示意/);
+  assert.match(homeSource, /className="landing-orbit"/);
+  assert.match(homeSource, /className="landing-product-stories"/);
+  assert.match(homeSource, /href=\{toolPublicHref\(tool\)\}/);
+  assert.match(homeSource, /HOME_ANSWER/);
+  assert.match(homeStyles, /prefers-reduced-motion: reduce[\s\S]*\.orbit-tool-layer[^}]*animation: none/);
   assert.doesNotMatch(homeSource, /活跃用户|用户满意度|autoPlay|requestAnimationFrame/);
 });

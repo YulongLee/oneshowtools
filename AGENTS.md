@@ -24,6 +24,7 @@ When implementing from a selected generated mock, treat that image as the source
 - Keep the visual system calm, bright, practical, and low-decoration rather than experimental or highly thematic.
 - Scale the Tool Marketplace as a category directory rather than a wall of large cards. Keep all 13 product categories visible, use compact tool rows for real available tools, and let empty categories communicate future expansion without inventing fake products.
 - Keep the public homepage grounded in the tools that are actually published. Never present a loading or failed catalog request as “0 real tools”; show an honest loading, retry, or not-yet-published state instead.
+- Use the original public homepage (blue-purple branded hero with an orbit, followed by popular tools and product stories) as the design baseline. Keep accessible search, live catalog, and responsive fixes when refreshing that layout.
 - Lead public acquisition with the currently published customer outcomes before explaining platform infrastructure. The current launch pair is AI music generation and AI outfit changing.
 - Treat narrow-window and mobile layouts as first-class. Public pages must not rely on a 320px minimum viewport or hide clipped content behind horizontal overflow.
 - 招财滚滚 is a lucky-cat desktop companion that calculates earnings locally from the user's salary and work schedule. It follows the 牛来了 lifetime device-license download flow, costs 1,000 credits, and remains administrator-only while its lifecycle is `testing`.

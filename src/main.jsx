@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.jsx";
 import { LegalPage, resolveLegalDocument } from "./LegalPage.jsx";
 import "./styles.css";
+import "./guest-home.css";
 
 const AdminApp = lazy(() => import("./AdminApp.jsx").then((module) => ({ default: module.AdminApp })));
 const legalDocument = resolveLegalDocument(location.pathname);
