@@ -10,3 +10,9 @@
 .public-tool-guide ol { margin: 0 0 8px; padding-inline-start: 24px; }
 .public-tool-guide nav ul { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; margin: 0; padding: 0; }
 .public-tool-guide a { color: #175bc7; text-underline-offset: 3px; }
+.search-topics details { border-bottom: 1px solid #dfe6f2; }
+.search-topics summary { cursor: pointer; padding-block: 14px; color: #182438; font-weight: 500; }
+.search-topics summary::marker { color: #3154e2; }
+.search-topics summary:hover, .search-topics details[open] summary { color: #2548bf; }
+.search-topics details p { max-width: 76ch; padding-bottom: 16px; line-height: 1.8; }
+.commercial-home .search-topics h2 { margin-bottom: 10px; }

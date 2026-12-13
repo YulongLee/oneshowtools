@@ -1,4 +1,5 @@
 import { HOME_KEYWORDS, INTERVIEW_URL, TOOL_SEARCH_CONTENT } from "./tool-search-content.mjs";
+import { KEYWORD_PLAN, SEARCH_TOPICS } from "./search-topics.mjs";
 import { LEGAL_VERSION, legalDocuments, resolveLegalDocument } from "./legal-documents.mjs";
 
 export const SITE_URL = "https://oneshowtools.com";
@@ -7,14 +8,14 @@ const OPERATOR = "杭州临平知界智能技术";
 const BRAND = "OneShow AI Lab";
 const BRAND_URL = "https://www.oneshowailab.com/";
 export const DEFAULT_SOCIAL_IMAGE = SITE_URL + "/dashboard/oneshowtools-ai-toolkit-900.png";
-export const TARGET_KEYWORDS = [...HOME_KEYWORDS, ...Object.values(TOOL_SEARCH_CONTENT).flatMap(({ keywords }) => keywords)];
+export const CORE_KEYWORDS = [...HOME_KEYWORDS, ...Object.values(TOOL_SEARCH_CONTENT).flatMap(({ keywords }) => keywords)];
+export const TARGET_KEYWORDS = KEYWORD_PLAN.map(({ query }) => query);
 export const CORE_TOOLS = Object.entries(TOOL_SEARCH_CONTENT).map(([slug, guide]) => ({
   slug,
   nameZh: guide.title.split("｜")[0],
   descriptionZh: guide.intro,
   ...(guide.externalUrl ? { runtimeKind: "external-link", runtimeUrl: guide.externalUrl } : {}),
 }));
-CORE_TOOLS.push({ slug: "sliding-ancestor-generator", nameZh: "滑动变祖器", descriptionZh: "为同一人物生成十个不同强度的连续形态。" });
 const LEGAL_LINKS = [
   ["/legal/terms", "用户服务协议"],
   ["/legal/privacy", "隐私政策"],
@@ -98,10 +99,18 @@ function toolLinks(tools) {
 const siteLinks = LEGAL_LINKS.map(([href, text]) => '<a href="' + href + '">' + text + '</a>').join("");
 const shell = (article) => '<main id="seo-static-shell" class="seo-static-shell"><header><a href="/"><strong>OneShowTools</strong></a><nav><a href="/#tools">工具目录</a></nav></header>' + article + '<footer>' + siteLinks + '</footer></main>';
 
+function topicSection(slug) {
+  const topics = SEARCH_TOPICS[slug];
+  if (!Array.isArray(topics)) return "";
+  return '<section><h2>常见问题</h2>' + topics.map(({ question, answer }) =>
+    '<details><summary>' + esc(question) + '</summary><p>' + esc(answer) + '</p></details>').join("") + '</section>';
+}
+
 function homeShell(tools) {
   return shell('<article><h1>OneShowTools 在线 AI 工具箱</h1><p>' + esc(HOME_ANSWER) + '</p>'
     + '<section id="tools"><h2>在线 AI 工具目录</h2><p>按用途选择工具。运行前可在对应页面确认是否需要登录和消耗积分。</p><ul>' + toolLinks(tools) + '</ul></section>'
     + '<section><h2>如何选用实用 AI 工具？</h2><p>需要编辑图片里的文字，先看输出是可编辑 PPTX、SVG 还是成品 PNG。需要比较消费方案，单看小时价格可用性价比排名，同时看价格和功能可用斩杀线。</p></section>'
+    + topicSection("home")
     + '<section><h2>关于 OneShowTools</h2><p>OneShowTools 由' + OPERATOR + '运营，是 <a href="' + BRAND_URL + '">' + BRAND + '</a> 旗下的工具平台。涉及个人信息的素材，请先查看隐私政策。</p></section></article>');
 }
 
@@ -111,6 +120,7 @@ function toolShell(tool, tools) {
   return shell('<article><h1>' + esc(guide?.title || tool.nameZh) + '</h1><p>' + esc(guide?.intro || tool.descriptionZh) + '</p>'
     + (guide?.steps ? '<section><h2>使用步骤</h2><ol>' + guide.steps.map((step) => '<li>' + esc(step) + '</li>').join("") + '</ol><p>' + esc(guide.example) + '</p></section>'
       + '<section><h2>' + esc(guide.question) + '</h2><p>' + esc(guide.answer) + '</p></section>' : "")
+    + topicSection(tool.slug)
     + (related.length ? '<section><h2>相关工具</h2><ul>' + toolLinks(related) + '</ul></section>' : "") + '</article>');
 }
 
@@ -191,7 +201,9 @@ export function llmsText(tools = CORE_TOOLS, full = false) {
   const published = publicToolList(tools);
   const urlFor = (tool) => toolPublicHref(tool).startsWith("/") ? SITE_URL + toolPublicHref(tool) : toolPublicHref(tool);
   const rows = published.map((tool) => "- [" + md(tool.nameZh) + "](" + urlFor(tool) + "): " + md(tool.guide ? excerpt(tool.guide.intro, 160) : tool.descriptionZh)).join("\n");
-  const facts = published.filter((tool) => tool.guide?.question).map(({ guide }) => "### " + guide.question + "\n\n" + guide.answer).join("\n\n");
+  const facts = full ? [...SEARCH_TOPICS.home, ...published.filter(({ guide }) => guide?.question)
+    .flatMap(({ slug, guide }) => [guide, ...(SEARCH_TOPICS[slug] ?? [])])]
+    .map(({ question, answer }) => "### " + question + "\n\n" + answer).join("\n\n") : "";
   return "# OneShowTools\n\n> " + HOME_DESCRIPTION + "\n\n## 核心工具\n\n" + rows
     + "\n\n## 平台说明\n\n- [OneShowTools 首页](" + SITE_URL + "/): 查找已上线工具。\n"
     + LEGAL_LINKS.map(([path, title]) => "- [" + title + "](" + SITE_URL + path + ")").join("\n")

@@ -1,6 +1,6 @@
 import { relatedPublicTools, toolPublicHref } from "../shared/public-seo.mjs";
 import { TOOL_SEARCH_CONTENT } from "../shared/tool-search-content.mjs";
-import "./public-tool-guide.css";
+import { SearchTopics } from "./SearchTopics.jsx";
 
 export function PublicToolGuide({ tool, tools }) {
   const guide = TOOL_SEARCH_CONTENT[tool.slug];
@@ -18,6 +18,7 @@ export function PublicToolGuide({ tool, tools }) {
       <h3>{guide.question}</h3>
       <p>{guide.answer}</p>
     </section>
+    <SearchTopics slug={tool.slug} />
     {related.length > 0 && <nav aria-label="相关工具"><h3>相关工具</h3><ul>
       {related.map((item) => <li key={item.slug}><a href={toolPublicHref(item)}>{item.nameZh}</a></li>)}
     </ul></nav>}

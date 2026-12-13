@@ -119,4 +119,14 @@ export const TOOL_SEARCH_CONTENT = {
     answer: "不会。它帮你排版和导出，档位和排序由你决定。若要按每小时价格自动排序，可使用性价比排名工具。",
     features: ["自定义等级", "多图拖拽排序", "竖版 PNG 长图"], related: ["value-ranking-tool", "product-kill-line-analyzer"],
   },
+  "sliding-ancestor-generator": {
+    keywords: [],
+    title: "滑动变祖器｜用一张人像生成十帧进化图",
+    intro: "滑动变祖器把一张人像变成十张依次变化的图片。拖动滑杆可以比较前后形态，也可以逐帧调整提示词，制作适合滑动展示的系列图。",
+    steps: ["上传一张有权使用的清晰人像。", "选择变化风格，或在高级编辑里设置每帧的提示词。", "生成后拖动滑杆检查变化，下载单张或打包保存。"],
+    example: "例如，想让人物从休闲穿搭变成舞台造型，可以先固定人物的姿势和背景，再逐步改变服装、配色和配饰。",
+    question: "十张图里的人物会完全一样吗？",
+    answer: "不保证。面部细节、姿势和光线可能随生成变化。建议使用轮廓清晰的正面照片，并在下载前逐帧对比。",
+    features: ["十帧人像生成", "逐帧提示词", "单帧与打包下载"], related: ["ai-outfit-changer", "hang-la-tier-list-generator"],
+  },
 };

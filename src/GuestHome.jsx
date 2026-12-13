@@ -1,52 +1,67 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowRight, BookOpenText, CheckCircle, CheckSquare, CreditCard, Crown, DownloadSimple, FolderOpen, MagnifyingGlass, NotePencil, PlugsConnected, Robot, ShieldCheck, Sparkle, SquaresFour, Translate, UserCircle, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowRight, ArrowsLeftRight, BookOpenText, Coins, FolderOpen, List, MagnifyingGlass, PlugsConnected, Robot, SquaresFour, Pause, Play, Translate, X } from "@phosphor-icons/react";
 import { matchPublicTools, orderPublicTools } from "./public-tool-directory.mjs";
 import { HOME_ANSWER, toolPublicHref } from "../shared/public-seo.mjs";
+import { SearchTopics } from "./SearchTopics.jsx";
 
 const copyByLanguage = {
   zh: {
     landingNav: ["工具市场", "AI Runtime", "AI Agent", "使用方式", "定价"], navLabel: "网站导航", menu: "菜单", brandHome: "OneShowTools 首页",
-    badge: "一个账户 · 无缝使用 AI 能力", title: ["一个账号，使用", "所有 AI 工具"],
-    intro: "AI 音乐、图片处理、英语阅读、食物热量分析、产品对比… 在一个平台找到你需要的在线工具。",
-    searchLabel: "搜索工具", placeholder: "搜索工具，或输入你想完成的任务…", search: "搜索", clear: "清除搜索", browse: "浏览所有工具", login: "登录", start: "免费开始使用",
-    popular: "热门搜索：", trust: ["无需绑定银行卡", "统一账户与积分", "支持自配模型", "任务与文件可追溯"],
-    featured: "热门 AI 工具", featuredSub: "从目前已经上线、可以真实使用的能力开始。", seeAll: "查看全部工具", tag: "精选",
-    directory: "工具目录", directoryHint: "按任务搜索，或选一个分类开始", categories: "工具分类", all: "全部工具", load: "显示更多工具", reset: "清空筛选", retry: "重新加载",
+    title: ["一个账号，使用", "所有 AI 工具"],
+    intro: "从音乐创作到图片处理，在这里找到合适的工具。",
+    searchLabel: "搜索工具", placeholder: "搜索工具，或描述你的任务", search: "搜索", clear: "清除搜索", browse: "浏览所有工具", login: "登录", start: "免费开始",
+    popular: "试试搜",
+    featured: "热门工具", seeAll: "全部工具",
+    directory: "工具目录", categories: "工具分类", all: "全部工具", load: "显示更多工具", reset: "清空筛选", retry: "重新加载",
     loading: "正在加载已上线工具…", error: "工具目录暂时没有加载成功", empty: "目前没有已发布的工具", noMatch: "没有找到匹配的工具", noMatchHint: "试试更短的关键词，或浏览全部工具。", searching: "正在查找相关工具…",
     totalLabel: (count) => `${count} 个已上线工具`, resultsLabel: (count) => `${count} 个匹配工具`, categoryLabel: (count) => `${count} 个工具`,
     external: "独立产品", free: "免费", credits: (count) => `${count} 积分/次`, lifetime: (count) => `${count} 积分兑换`,
-    stories: [["AI 音乐工作室", "从创作灵感到一首歌", ["多种音乐风格", "自定义歌词", "纯音乐创作", "下载作品"]], ["AI 图片工具", "让创意图像处理更简单", ["人像换装", "多种穿搭", "预览结果", "下载图片"]], ["统一工作台", "一次登录，贯穿完整创作流程", ["工具目录", "处理记录", "文件管理", "统一积分"]]],
-    proof: [["已上线", "在线 AI 工具"], ["一个账号", "统一工作台"], ["可追溯", "任务记录"], ["集中管理", "生成文件"], ["按工具计费", "统一积分"]],
     why: "为什么选择 OneShowTools", whySub: "从一个想法到可交付结果，为真实工作提供完整底座。",
-    capabilityCards: [["实用 AI 工具", "覆盖创作、学习和产品分析等常见任务。"], ["统一 AI Runtime", "支持多模型接入与统一管理。"], ["AI Agent", "发布后的 Agent 模板可从工作台运行。"], ["统一积分体系", "支持的工具共享同一账户余额。"], ["文件与任务管理", "登录后可查看任务记录和保存的文件。"]],
-    stepsTitle: "如何使用 OneShowTools", howSub: "简单 4 步，让 AI 帮你完成更多工作。", steps: [["选择工具", "按分类或搜索找到适合的工具"], ["输入需求", "填写需求或上传素材"], ["AI 处理", "平台将任务交给对应的工具处理"], ["获取结果", "查看、保存或下载结果"]],
-    ctaTitle: "把下一项工作交给 AI", ctaBody: "一个账号即可开始。需要消耗积分的工具会在提交前显示费用。", pricingRules: "积分与退款规则",
-    footer: "解决日常小需求的一站式 AI 工具平台。", product: "产品", resources: "资源", company: "公司", support: "支持",
+    capabilityCards: [["实用 AI 工具", "覆盖创作、学习和产品分析等常见任务。"], ["统一 AI Runtime", "支持多模型接入与统一管理。"], ["AI Agent", "在工作台选择并运行已发布的模板。"], ["统一积分体系", "各工具共享同一账户的积分余额。"], ["文件与任务管理", "登录后可查看任务记录和保存的文件。"]],
+    stepsTitle: "如何使用 OneShowTools", steps: [["选择工具", "按分类或搜索找到适合的工具"], ["输入需求", "填写需求或上传素材"], ["AI 处理", "平台将任务交给对应的工具处理"], ["获取结果", "查看、保存或下载结果"]],
+    ctaTitle: "工具如何收费？", ctaBody: "部分工具免费，其他工具按次扣除积分或一次兑换。提交前可查看费用。", pricingRules: "积分与退款规则",
+    footer: "创作、学习和产品分析工具箱", product: "产品", resources: "资源", company: "公司", support: "支持",
   },
   en: {
-    landingNav: ["Tool Marketplace", "AI Runtime", "AI Agents", "How it works", "Pricing"], navLabel: "Site navigation", menu: "Menu", brandHome: "OneShowTools home",
-    badge: "ONE ACCOUNT · EVERY AI WORKFLOW", title: ["One account for", "all your AI tools"],
-    intro: "Make music, edit images, read in English, estimate food calories, or compare products. Find the right online tool in one place.",
-    searchLabel: "Search tools", placeholder: "Search tools or describe what you want to do…", search: "Search", clear: "Clear search", browse: "Browse all tools", login: "Log in", start: "Start free",
-    popular: "Popular:", trust: ["No card required", "Unified account and credits", "Bring your own model", "Traceable tasks and files"],
-    featured: "Popular AI tools", featuredSub: "Start with the tools already available today.", seeAll: "View all tools", tag: "Featured",
-    directory: "Tool directory", directoryHint: "Search by task or pick a category to get started", categories: "Tool categories", all: "All tools", load: "Show more tools", reset: "Clear filters", retry: "Retry",
+    landingNav: ["Tools", "AI Runtime", "AI Agents", "How it works", "Pricing"], navLabel: "Site navigation", menu: "Menu", brandHome: "OneShowTools home",
+    title: ["One account for", "all your AI tools"],
+    intro: "Find the right tool to write a song, edit a photo or learn English.",
+    searchLabel: "Search tools", placeholder: "Search tools or tasks", search: "Search", clear: "Clear search", browse: "Browse all tools", login: "Log in", start: "Start free",
+    popular: "Try",
+    featured: "Popular", seeAll: "All tools",
+    directory: "Tool directory", categories: "Tool categories", all: "All tools", load: "Show more tools", reset: "Clear filters", retry: "Retry",
     loading: "Loading published tools…", error: "The tool directory is temporarily unavailable", empty: "No tools have been published yet", noMatch: "No matching tools", noMatchHint: "Try a shorter term or browse all tools.", searching: "Looking for related tools…",
     totalLabel: (count) => `${count} published tools`, resultsLabel: (count) => `${count} matches`, categoryLabel: (count) => `${count} tools`,
     external: "Independent product", free: "Free", credits: (count) => `${count} credits / run`, lifetime: (count) => `${count} credits · lifetime`,
-    stories: [["AI Music Studio", "Turn an idea into a song", ["Music styles", "Custom lyrics", "Instrumentals", "Download tracks"]], ["AI Visual Tools", "Make image creation feel effortless", ["Outfit changer", "Multiple styles", "Preview results", "Download images"]], ["Unified workspace", "One workflow from prompt to delivery", ["Tool directory", "Task history", "Saved files", "Shared credits"]]],
-    proof: [["Published", "Online AI tools"], ["One account", "Shared workspace"], ["Traceable", "Task history"], ["One place", "Generated files"], ["Pay per tool", "Shared balance"]],
     why: "Why OneShowTools", whySub: "A practical foundation for moving from an idea to a delivered result.",
     capabilityCards: [["Online AI tools", "Create content, learn, and compare products."], ["Unified AI Runtime", "Manage supported model connections in one place."], ["AI Agents", "Run published agent templates from the workspace."], ["One credit system", "Supported tools share one account balance."], ["Files and tasks", "Log in to manage your saved files and task history."]],
-    stepsTitle: "How OneShowTools works", howSub: "Four simple steps from an idea to a usable result.", steps: [["Choose a tool", "Find a tool by category or search"], ["Describe the task", "Enter your request or upload files"], ["AI processes", "The platform routes work to the right tool"], ["Get the result", "Review, save, or download the result"]],
-    ctaTitle: "Hand the next task to AI", ctaBody: "One account to get started. Tools show credit costs before you submit.", pricingRules: "Credits and refunds",
+    stepsTitle: "How OneShowTools works", steps: [["Choose a tool", "Find a tool by category or search"], ["Describe the task", "Enter your request or upload files"], ["AI processes", "The platform routes work to the right tool"], ["Get the result", "Review, save, or download the result"]],
+    ctaTitle: "How much do tools cost?", ctaBody: "Some tools are free. Others show their per-use or one-time credit cost before you submit.", pricingRules: "Credits and refunds",
     footer: "A unified AI tools platform for everyday work.", product: "Product", resources: "Resources", company: "Company", support: "Support",
   },
 };
 const launchSlugs = ["ai-music-studio", "ai-outfit-changer"];
-const heroSlugs = [...launchSlugs, "ai-portrait-studio", "seo-workbench", "ai-writer", "pdf-summary"];
+const shortcuts = {
+  'ai-music-studio': ['AI 音乐工作室','写词谱曲','Music studio','Create a song'],
+  'ai-outfit-changer': ['AI 一键换装','试穿新造型','AI outfits','Try a new look'],
+  'word-immersion': ['词浸英语','沉浸式阅读','Word immersion','Read in English'],
+  'product-kill-line-analyzer': ['斩杀线','对比产品竞争力','Kill line','Compare products'],
+  'hang-la-tier-list-generator': ['夯拉排行榜','制作分级榜单','Tier lists','Rank anything'],
+  'mbti-personality-test': ['MBTI 自测','了解性格偏好','MBTI test','Explore personality']
+};
+const heroSlugs = Object.keys(shortcuts);
+function shortcut(tool, en) {
+  const row = shortcuts[tool.slug];
+  return row ? row.slice(en ? 2 : 0) : en ? [tool.nameEn, tool.descriptionEn] : [tool.nameZh, tool.descriptionZh];
+}
 const navTargets = ["#tools", "#platform", "#agents", "#how", "#pricing"];
-const stepIcons = [SquaresFour, NotePencil, Robot, DownloadSimple];
+const capabilityIcons = [SquaresFour, PlugsConnected, Robot, Coins, FolderOpen];
+const taskPrompts = {
+  "ai-music-studio": ["写歌", "Make a song"],
+  "ai-outfit-changer": ["试穿", "Try on"],
+  "word-immersion": ["学英语", "English reading"],
+  "product-kill-line-analyzer": ["产品对比", "Kill line"],
+};
 const PAGE_SIZE = 12;
 
 function ToolLink({ tool, onRun, className, children }) {
@@ -57,28 +72,90 @@ function ToolLink({ tool, onRun, className, children }) {
   }}>{children}</a>;
 }
 
-function ToolOrbit({ featuredTools, copy, isEn, onRun, ToolIcon }) {
-  return <div className="landing-orbit" aria-label={isEn ? "Featured AI tools" : "精选 AI 工具"}>
-    <span className="orbit-haze" aria-hidden="true" />
-    <span className="orbit-track orbit-track-one" aria-hidden="true"><i /><i /></span>
-    <span className="orbit-track orbit-track-two" aria-hidden="true"><i /><i /></span>
-    <span className="orbit-track orbit-track-three" aria-hidden="true"><i /><i /></span>
-    <div className="orbit-core" aria-hidden="true"><span className="orbit-aura" /><img src="/brand/oneshowtools-mark-512.png" alt="" /></div>
-    <div className="orbit-tool-layer">
-      {featuredTools.map((tool, index) => <div className="orbit-slot" key={tool.id} style={{ "--orbit-start": `${index * 360 / featuredTools.length - 90}deg`, "--orbit-depth": index >= 4 ? 1 : index >= 2 ? 3 : 2 }}>
-        <ToolLink className="orbit-card" tool={tool} onRun={onRun}>
-          <span className="orbit-card-icon"><ToolIcon tool={tool} size={30} /></span>
-          <span className="orbit-card-copy"><strong>{isEn ? tool.nameEn : tool.nameZh}</strong><small>{copy.tag}</small><i aria-hidden="true"><b /><b /></i></span>
-        </ToolLink>
-      </div>)}
-    </div>
+function ToolOrbit({ featuredTools, isEn, onRun, ToolIcon }) {
+  return <div className="landing-orbit" aria-label={isEn ? 'Featured tools' : '精选工具'}>
+    <svg viewBox="0 0 600 420" aria-hidden="true">
+      <g fill="none" stroke="#b6c8ff" transform="rotate(-16 300 210)">
+        <ellipse cx="300" cy="210" rx="295" ry="128" />
+        <ellipse cx="300" cy="210" rx="246" ry="162" strokeDasharray="4 6" />
+        <ellipse cx="300" cy="210" rx="191" ry="104" stroke="white" strokeWidth="2" />
+      </g>
+      <g fill="#8198ef" stroke="white" strokeWidth="2">
+        <circle cx="291" cy="43" r="5" />
+        <circle cx="128" cy="348" r="5" />
+        <circle cx="522" cy="270" r="6" />
+      </g>
+    </svg>
+    <div className="orbit-core"><img src="/brand/oneshowtools-mark-512.png" alt="" /></div>
+    <div className="orbit-tool-layer">{featuredTools.map(tool => <ToolLink key={tool.id} className="orbit-card" tool={tool} onRun={onRun}>
+      <ToolIcon tool={tool} size={34} /><span>{isEn ? tool.nameEn : tool.nameZh}</span>
+    </ToolLink>)}</div>
   </div>;
+}
+
+// RMS levels from the preview track, in 300 ms intervals.
+const levels = [4,10,9,12,14,13,13,8,7,9,7,7,6,7,6,5,5,6,6,5,5,7,8,7,10,8,9,7,9,7,9,9,10,13,16,19,30,7,3,6];
+const clipSeconds = 12;
+
+function MusicPreview({ isEn }) {
+  const audio = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const Icon = playing ? Pause : Play;
+  const action = playing ? (isEn ? "Pause" : "暂停") : (isEn ? "Listen" : "试听");
+  function toggle() {
+    setFailed(false);
+    if (audio.current.paused) audio.current.play().catch(() => setFailed(true));
+    else audio.current.pause();
+  }
+  return <div className="home-player">
+    <audio ref={audio} src="/landing/city-after-dark-preview.mp3" preload="none"
+      onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+      onEnded={() => setElapsed(0)} onTimeUpdate={e => setElapsed(e.currentTarget.currentTime)} />
+    <button type="button" onClick={toggle}><Icon weight="fill" size={16} />
+      {failed ? copyByLanguage[isEn ? "en" : "zh"].retry : action}
+    </button>
+    <span className="home-wave" aria-hidden="true">
+      {levels.map((height, index) => <i key={index} data-played={index * .3 < elapsed} style={{height}} />)}
+    </span>
+    <span className="home-time" aria-label={isEn ? "Time remaining" : "剩余时间"}>0:{String(clipSeconds - Math.min(clipSeconds, Math.floor(elapsed))).padStart(2, "0")}</span>
+  </div>;
+}
+
+function OutfitPreview({ isEn }) {
+  const [view, setView] = useState(0);
+  const names = isEn ? ["Compare", "Original", "Result"] : ["前后对比", "原图", "换装后"];
+  return <>
+    <div className="home-look" data-view={view}>
+      <img width="1200" height="800" src="/landing/live-capabilities-showcase.webp"
+        alt={isEn ? ["White and navy outfits side by side", "White outfit", "Navy outfit"][view]
+          : ["白色休闲装和深蓝连体裤对比", "白色休闲装", "深蓝连体裤"][view]} />
+    </div>
+    <div className="home-looks" role="group" aria-label={isEn ? "Outfit preview" : "换装预览"}>
+      {names.map((name, i) => <button key={name} type="button" aria-pressed={view === i} onClick={() => setView(i)}>
+        {i === 0 && <ArrowsLeftRight size={16} />}{name}
+      </button>)}
+    </div>
+  </>;
+}
+
+function Sample({ isEn, music, tool, onRun }) {
+  return <article className={music ? "home-sample song" : "home-sample fashion"}>
+    <h2>{isEn ? tool.nameEn : tool.nameZh}</h2>
+    <p>{music ? (isEn ? "A night drive, set to music" : "把城市夜色写成一首歌") : (isEn ? "From casual to formal" : "同一张照片，两套穿搭")}</p>
+    {music ? <MusicPreview isEn={isEn} /> : <OutfitPreview isEn={isEn} />}
+    <ToolLink tool={tool} onRun={onRun}>
+      {isEn ? "Try it" : music ? "创作音乐" : "试试换装"}<ArrowRight size={16} />
+    </ToolLink>
+  </article>;
 }
 
 export function GuestHome({ locale, tools, manuals = [], categories, labels, catalogStatus, onReload, onAuth, onLocale, onRun, searchRelated, Brand, ToolIcon }) {
   const isEn = locale === "en";
   const copy = copyByLanguage[isEn ? "en" : "zh"];
   const [input, setInput] = useState("");
+  const [focused, setFocused] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -105,9 +182,28 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
     return () => { active = false; controller.abort(); };
   }, [query, catalogReady, searchRelated]);
 
+  const initialSection = useRef(window.location.hash);
   useEffect(() => {
-    // Scroll once on opening a directory deep link.
-    if (window.location.hash === "#tools") directory.current?.scrollIntoView({ block: "start" });
+    // The samples and shortcuts above the anchor arrive with the catalog.
+    if (catalogStatus === "loading" || !initialSection.current) return;
+    const hash = initialSection.current;
+    initialSection.current = "";
+    if (window.location.hash !== hash) return;
+    if (hash === "#tools") directory.current?.scrollIntoView({ block: "start" });
+    else if (navTargets.includes(hash) || hash === "#resources") document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [catalogStatus]);
+
+  useEffect(() => {
+    function dismissMenu(event) {
+      const menu = mobileMenu.current;
+      if (menu?.open && !menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener("pointerdown", dismissMenu);
+    document.addEventListener("focusin", dismissMenu);
+    return () => {
+      document.removeEventListener("pointerdown", dismissMenu);
+      document.removeEventListener("focusin", dismissMenu);
+    };
   }, []);
 
   function goToDirectory() {
@@ -146,7 +242,9 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
   };
 
   const featuredTools = [...heroSlugs.map((slug) => publicTools.find((tool) => tool.slug === slug)).filter(Boolean), ...publicTools.filter((tool) => !heroSlugs.includes(tool.slug))].slice(0, 6);
-  const proof = copy.proof.map(([value, label], index) => index === 0 && catalogReady ? [String(publicTools.length), label] : [value, label]);
+  const prompts = featuredTools.filter(tool => taskPrompts[tool.slug]);
+  const examples = launchSlugs.map(slug => publicTools.find(tool => tool.slug === slug)).filter(Boolean);
+  const suggestions = catalogReady && input.trim() ? matchPublicTools(publicTools, input.trim(), []).slice(0, 4) : [];
 
   return <div className="guest-shell commercial-home" lang={isEn ? "en" : "zh-Hans"}>
     <header className="guest-header commercial-header">
@@ -162,7 +260,7 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
             mobileMenu.current.querySelector("summary")?.focus();
           }
         }}>
-          <summary>{copy.menu}</summary>
+          <summary aria-label={copy.menu}><List size={20} /></summary>
           <nav aria-label={copy.navLabel}>{navLinks(true)}
             <button type="button" onClick={() => { mobileMenu.current.open = false; onAuth(); }}>{copy.login}</button>
             <button type="button" onClick={() => { mobileMenu.current.open = false; onLocale(); }}>{isEn ? "简体中文" : "English"}</button>
@@ -173,61 +271,40 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
     <main id="top">
       <section className="landing-hero">
         <div className="landing-hero-copy">
-          <span className="landing-badge"><Sparkle size={14} weight="fill" />{copy.badge}</span>
           <h1>{copy.title[0]}<br /><span>{copy.title[1]}</span></h1>
           <p>{copy.intro}</p>
-          <form className="landing-search" role="search" onSubmit={submit}>
+          <form onFocus={() => setFocused(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }} onKeyDown={e => { if (e.key === "Escape") setFocused(false); }} className="landing-search" role="search" onSubmit={submit}>
             <MagnifyingGlass size={21} aria-hidden="true" />
-            <input ref={searchInput} type="text" inputMode="search" enterKeyHint="search" maxLength={120} aria-label={copy.searchLabel} placeholder={copy.placeholder} value={input} onChange={(event) => setInput(event.target.value)} />
+            <input ref={searchInput} type="text" inputMode="search" enterKeyHint="search" maxLength={120} aria-label={copy.searchLabel} placeholder={copy.placeholder} value={input} onChange={(event) => { setInput(event.target.value); setFocused(true); }} />
             {input && <button className="landing-search-clear" type="button" aria-label={copy.clear} onClick={() => { resetFilters(); searchInput.current?.focus(); }}><X size={16} /></button>}
             <button type="submit" aria-label={copy.search}>{copy.search}<ArrowRight size={16} /></button>
+            {focused && suggestions.length > 0 && <div className="home-suggest">{suggestions.map(tool => <ToolLink key={tool.id} tool={tool} onRun={onRun}><ToolIcon tool={tool} size={18} />{isEn ? tool.nameEn : tool.nameZh}</ToolLink>)}</div>}
           </form>
-          {catalogReady && featuredTools.length > 0 && <div className="landing-popular"><span>{copy.popular}</span>{featuredTools.slice(0, 5).map((tool) => {
-            const name = isEn ? tool.nameEn : tool.nameZh;
-            return <button type="button" key={tool.id} onClick={() => searchFor(name)}>{name}</button>;
-          })}</div>}
-          <div className="hero-actions"><button type="button" className="primary-button" onClick={onAuth}>{copy.start}<ArrowRight size={18} /></button><a className="secondary-button" href="#tools" onClick={browseAll}>{copy.browse}</a></div>
-          <div className="landing-trust">{copy.trust.map((item, index) => { const Icon = [CreditCard, UserCircle, PlugsConnected, ShieldCheck][index]; return <span key={item}><Icon size={16} />{item}</span>; })}</div>
+          {catalogReady && prompts.length > 0 && <div className="landing-popular">
+            <span>{copy.popular}</span>
+            {prompts.map(tool => {
+              const task = taskPrompts[tool.slug][isEn ? 1 : 0];
+              return <button type="button" key={tool.id} onClick={() => searchFor(task)}>{task}</button>;
+            })}
+          </div>}
         </div>
-        <ToolOrbit featuredTools={catalogReady ? featuredTools : []} isEn={isEn} copy={copy} onRun={onRun} ToolIcon={ToolIcon} />
+        <ToolOrbit featuredTools={catalogReady ? featuredTools : []} isEn={isEn} onRun={onRun} ToolIcon={ToolIcon} />
       </section>
 
       {catalogReady && featuredTools.length > 0 && <section className="landing-section landing-hot-tools">
-        <header><div><h2>{copy.featured}</h2><p>{copy.featuredSub}</p></div><a href="#tools" onClick={browseAll}>{copy.seeAll}<ArrowRight size={15} /></a></header>
-        <div className="landing-hot-list">{featuredTools.map((tool) => <ToolLink key={tool.id} tool={tool} onRun={onRun}>
-          <span className="landing-hot-icon"><ToolIcon tool={tool} size={28} /></span>
-          <span><strong>{isEn ? tool.nameEn : tool.nameZh}</strong><small>{isEn ? tool.descriptionEn : tool.descriptionZh}</small></span><ArrowRight size={15} aria-hidden="true" />
-          <em>{copy.tag}</em>
+        <header><h2>{copy.featured}</h2><a href="#tools" onClick={browseAll}>{copy.seeAll}<ArrowRight size={16} /></a></header>
+        <div className="landing-hot-list">{featuredTools.map(tool => <ToolLink key={tool.id} tool={tool} onRun={onRun}>
+          <ToolIcon tool={tool} size={28} /><span><strong>{shortcut(tool,isEn)[0]}</strong><small>{shortcut(tool,isEn)[1]}</small></span>
         </ToolLink>)}</div>
       </section>}
-
-      <section className="landing-product-stories" aria-label={isEn ? "Featured OneShowTools products" : "OneShowTools 核心产品展示"}>
-        {copy.stories.map(([title, subtitle, features], index) => {
-          const target = index < 2 ? publicTools.find(({ slug }) => slug === launchSlugs[index]) : null;
-          if (index < 2 && !target) return null;
-          return <article className={`product-story story-${index + 1}`} key={title}>
-            <img src="/landing/creative-suite-triptych.webp" alt="" loading="lazy" decoding="async" />
-            <div>
-              <span>{index === 0 ? (isEn ? "FEATURED" : "核心体验") : "ONSHOWTOOLS"}</span>
-              <h2>{title}</h2>
-              <h3>{subtitle}</h3>
-              <ul>{features.map((feature) => <li key={feature}><CheckCircle size={12} weight="fill" />{feature}</li>)}</ul>
-              {target
-                ? <ToolLink tool={target} onRun={onRun}>{isEn ? "Try now" : "立即体验"}<ArrowRight size={13} /></ToolLink>
-                : <a href="#how">{isEn ? "See how it works" : "了解工作方式"}<ArrowRight size={13} /></a>}
-            </div>
-          </article>;
-        })}
-      </section>
-
-      <section className="landing-proof-bar" aria-label={isEn ? "OneShowTools platform facts" : "OneShowTools 平台能力"}>{proof.map(([value, label], index) => {
-        const Icon = [SquaresFour, UserCircle, CheckSquare, FolderOpen, Crown][index];
-        return <div key={label}><span><Icon size={21} weight="duotone" /></span><strong>{value}</strong><small>{label}</small></div>;
-      })}</section>
+      {catalogReady && examples.length > 0 && <section className="landing-product-stories" aria-label={isEn ? "Examples" : "体验示例"}>
+        {examples.map(tool => <Sample key={tool.id} isEn={isEn} music={tool.slug === launchSlugs[0]} tool={tool} onRun={onRun} />)}
+      </section>}
 
       <section className="landing-section landing-directory" id="tools" aria-labelledby="home-directory-title">
         <header className="home-section-heading" tabIndex={-1} ref={directory}>
-          <div><h2 id="home-directory-title">{copy.directory}</h2><p>{copy.directoryHint}</p></div>
+          <h2 id="home-directory-title">{copy.directory}</h2>
+          {query && <button className="query-reset" onClick={resetFilters}><span>{query}</span><X size={16} /><span>{copy.reset}</span></button>}
           {catalogReady && <span className="home-count" role="status">{query ? (pending ? copy.searching : copy.resultsLabel(matches.length)) : category === "all" ? copy.totalLabel(publicTools.length) : copy.categoryLabel(matches.length)}</span>}
         </header>
         {catalogReady && publicTools.length > 0 && <nav className="home-filters" aria-label={copy.categories}>
@@ -245,11 +322,29 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
         {catalogReady && matches.length > limit && <button className="home-button home-secondary home-more" type="button" onClick={() => setLimit((current) => current + PAGE_SIZE)}>{copy.load}<ArrowDown size={16} /></button>}
       </section>
 
-      <section className="landing-section landing-capabilities"><header><h2>{copy.why}</h2><p>{isEn ? copy.whySub : HOME_ANSWER}</p></header><div className="landing-capability-mosaic">{copy.capabilityCards.map(([title, body], index) => <article key={title} id={index === 1 ? "platform" : index === 2 ? "agents" : undefined} className={`capability-card capability-${index + 1}`}><div><h3>{title}</h3><p>{body}</p></div><img src={["/dashboard/oneshowtools-ai-toolkit-900.webp", "/runtime/oneshow-runtime-platform.webp", "/landing-v2/ai-agent-robot.webp", "/credits/credits-coin-stack.webp", "/landing-v2/files-and-tasks.webp"][index]} alt="" loading="lazy" decoding="async" /></article>)}</div></section>
+      <section className="landing-section landing-capabilities">
+        <header><h2>{copy.why}</h2><p>{isEn ? copy.whySub : HOME_ANSWER}</p></header>
+        <div className="home-benefits">{copy.capabilityCards.map(([title, body], index) => {
+          const Icon = capabilityIcons[index];
+          return <article key={title} id={index === 1 ? "platform" : index === 2 ? "agents" : undefined}>
+            <Icon size={20} /><div><h3>{title}</h3><p>{body}</p></div>
+          </article>;
+        })}</div>
+      </section>
 
-      <section id="how" className="landing-section landing-how"><header><h2>{copy.stepsTitle}</h2><p>{copy.howSub}</p></header><div>{copy.steps.map(([title, body], index) => { const Icon = stepIcons[index]; return <article key={title}><span><Icon size={24} weight="duotone" /></span><div><h3>{title}</h3><p>{body}</p></div>{index < copy.steps.length - 1 && <ArrowRight className="step-arrow" size={18} />}</article>; })}</div></section>
+      <section id="how" className="landing-section landing-how">
+        <h2>{copy.stepsTitle}</h2>
+        <ol>{copy.steps.map(([title, body]) => <li key={title}><h3>{title}</h3><p>{body}</p></li>)}</ol>
+      </section>
 
-      <section id="pricing" className="landing-cta landing-cta-v2"><img src="/landing-v2/cta-ai-platform.webp" alt="" loading="lazy" decoding="async" /><div><h2>{copy.ctaTitle}</h2><p>{copy.ctaBody}</p><span><button onClick={onAuth}>{copy.start}<ArrowRight size={17} /></button><a href="#tools" onClick={browseAll}>{copy.browse}</a></span><a className="landing-credit-rules" href="/legal/credits">{copy.pricingRules}</a></div></section>
+      <section id="pricing" className="landing-section landing-pricing">
+        <div><h2>{copy.ctaTitle}</h2><p>{copy.ctaBody} <a href="/legal/credits">{copy.pricingRules}</a></p></div>
+        <div className="home-actions">
+          <a href="#tools" onClick={browseAll}>{copy.browse}</a>
+          <button className="primary-button" onClick={onAuth}>{copy.start}<ArrowRight size={16} /></button>
+        </div>
+      </section>
+      {!isEn && <SearchTopics slug="home" />}
       {manuals.length > 0 && <section id="resources" className="landing-section landing-resources"><header><div><span><BookOpenText size={18} weight="duotone" /></span><h2>{isEn ? "Product guides" : "产品使用资料"}</h2></div><p>{isEn ? "Step-by-step guides maintained by the OneShowTools team." : "由 OneShowTools 团队持续维护的产品使用说明。"}</p></header><div>{manuals.map((manual) => <a key={manual.toolId} href={manual.url || `/help/${manual.slug}`}><span><BookOpenText size={21} weight="duotone" /></span><div><strong>{isEn ? (manual.titleEn || manual.titleZh) : manual.titleZh}</strong><p>{isEn ? (manual.summaryEn || manual.summaryZh) : manual.summaryZh}</p></div><ArrowRight size={16} /></a>)}</div></section>}
     </main>
     <footer className="landing-footer"><div className="footer-brand"><Brand /><p>{copy.footer}</p></div><div><strong>{copy.product}</strong><a href="#tools" onClick={browseAll}>{copy.landingNav[0]}</a><a href="#platform">AI Runtime</a><a href="#agents">AI Agent</a></div><div><strong>{copy.resources}</strong><a href="#how">{copy.landingNav[3]}</a><button onClick={onAuth}>{isEn ? "Account" : "账户中心"}</button></div><div><strong>{copy.company}</strong><a href="https://www.oneshowailab.com/" target="_blank" rel="noreferrer">OneShow AI Lab</a></div><div><strong>{copy.support}</strong><button onClick={onAuth}>{copy.login}</button><button onClick={onLocale}>{labels.language}</button><a href="/legal/terms">{isEn ? "Terms" : "用户协议"}</a><a href="/legal/privacy">{isEn ? "Privacy" : "隐私政策"}</a><a href="/legal/credits">{isEn ? "Credits & refunds" : "积分与退款"}</a></div><div className="landing-footer-record"><span>© 2026 OneShowTools. All rights reserved.</span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2026052190号-2</a><a className="public-security-record" href="https://beian.mps.gov.cn/#/query/webSearch?code=33010602014865" target="_blank" rel="noopener noreferrer" aria-label="浙公网安备 33010602014865号，前往全国互联网安全管理服务平台查询"><img src="/gongan-beian.svg" alt="" />浙公网安备 33010602014865号</a></div></footer>

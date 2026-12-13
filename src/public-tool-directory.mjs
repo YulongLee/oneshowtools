@@ -1,4 +1,5 @@
 import { TOOL_SEARCH_CONTENT } from "../shared/tool-search-content.mjs";
+import { KEYWORD_PLAN } from "../shared/search-topics.mjs";
 
 const preferredSlugs = [
   "ai-music-studio", "ai-outfit-changer", "food-nutrition-analyzer", "image-text-editor",
@@ -23,6 +24,9 @@ const taskAliases = {
 const normalize = (value) => String(value || "").normalize("NFKC").toLowerCase().trim();
 const compact = (value) => normalize(value).replace(/[\p{P}\p{Z}\s]+/gu, "");
 
+const exactTasks = new Map(KEYWORD_PLAN.filter(({ slug }) => slug !== "home")
+  .map(({ query, slug }) => [compact(query), slug]));
+
 export function orderPublicTools(tools) {
   const priority = (slug) => {
     const index = preferredSlugs.indexOf(slug);
@@ -34,6 +38,7 @@ export function orderPublicTools(tools) {
 
 export function matchPublicTools(tools, query, suggestions = []) {
   const term = compact(query);
+  const owner = exactTasks.get(term);
   if (!normalize(query)) return tools;
   if (!term) return [];
   const recommended = new Map(suggestions
@@ -45,6 +50,7 @@ export function matchPublicTools(tools, query, suggestions = []) {
     const searchable = [compact(tool.descriptionZh), compact(tool.descriptionEn), ...aliases];
     let score = 0;
     if (names.some((name) => name === term)) score = 300;
+    else if (tool.slug === owner) score = 250;
     else if (names.some((name) => name.includes(term))) score = 200;
     else if (searchable.some((text) => text.includes(term)) || aliases.some((alias) => term.includes(alias))) score = 100;
     else if (recommended.has(tool.slug)) score = 50 - recommended.get(tool.slug);
