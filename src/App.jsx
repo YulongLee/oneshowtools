@@ -67,14 +67,14 @@ const commercialToolIconBySlug = {
   "image-text-editor": "/image-text-editor/image-text-editor-icon-v2.webp",
 };
 const resolveToolIconUrl = (tool, fallbackUrl = "") => tool?.iconUrl || commercialToolIconBySlug[tool?.slug] || fallbackUrl;
-function ProductToolIcon({ tool, size = 22, weight = "duotone", compact = false, className = "" }) {
+function ProductToolIcon({ tool, size = 22, weight = "duotone", compact = false, className = "", loading = "lazy" }) {
   const Icon = iconMap[tool?.icon] || Wrench;
   const iconUrl = resolveToolIconUrl(tool);
   const fallbackUrl = commercialToolIconBySlug[tool?.slug];
   return <span
     className={`tool-icon ${compact ? "compact" : ""} ${tool?.category || ""} ${className}`.trim()}
     style={{ ...(tool?.iconColor ? { color: tool.iconColor } : {}), ...(tool?.iconBackground ? { background: tool.iconBackground } : {}) }}
-  ><Icon className="tool-icon-fallback" size={size} weight={weight} />{iconUrl ? <img src={iconUrl} alt="" loading="lazy" decoding="async" onError={(event) => {
+  ><Icon className="tool-icon-fallback" size={size} weight={weight} />{iconUrl ? <img src={iconUrl} alt="" loading={loading} decoding="async" onError={(event) => {
     const image = event.currentTarget;
     if (fallbackUrl && image.getAttribute("src") !== fallbackUrl) image.src = fallbackUrl;
     else image.style.display = "none";

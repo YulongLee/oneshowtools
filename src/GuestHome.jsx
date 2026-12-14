@@ -3,29 +3,33 @@ import { ArrowDown, ArrowRight, ArrowsLeftRight, BookOpenText, Coins, FolderOpen
 import { matchPublicTools, orderPublicTools } from "./public-tool-directory.mjs";
 import { HOME_ANSWER, toolPublicHref } from "../shared/public-seo.mjs";
 import { SearchTopics } from "./SearchTopics.jsx";
+import { HomeStorySample } from "./HomeStorySample.jsx";
+import { StoryCarousel } from "./StoryCarousel.jsx";
 
 const copyByLanguage = {
   zh: {
-    landingNav: ["工具市场", "AI Runtime", "AI Agent", "使用方式", "定价"], navLabel: "网站导航", menu: "菜单", brandHome: "OneShowTools 首页",
-    title: ["一个账号，使用", "所有 AI 工具"],
-    intro: "从音乐创作到图片处理，在这里找到合适的工具。",
-    searchLabel: "搜索工具", placeholder: "搜索工具，或描述你的任务", search: "搜索", clear: "清除搜索", browse: "浏览所有工具", login: "登录", start: "免费开始",
+    landingNav: { tools: "工具市场", examples: "使用演示", platform: "AI Runtime", agents: "AI Agent", how: "使用方式", pricing: "定价" }, navLabel: "网站导航", menu: "菜单", brandHome: "OneShowTools 首页",
+    eyebrow: "在线 AI 工具箱",
+    title: ["工作、学习、创作，", "都有顺手的 AI 工具"],
+    intro: "不用记住工具名，直接搜索你想做的事。登录后，在工作台查看进度、管理文件。",
+    searchLabel: "搜索工具", placeholder: "搜工具，或说说想做的事", search: "搜索", clear: "清除搜索", browse: "浏览所有工具", login: "登录", start: "免费开始",
     popular: "试试搜",
     featured: "热门工具", seeAll: "全部工具",
     directory: "工具目录", categories: "工具分类", all: "全部工具", load: "显示更多工具", reset: "清空筛选", retry: "重新加载",
     loading: "正在加载已上线工具…", error: "工具目录暂时没有加载成功", empty: "目前没有已发布的工具", noMatch: "没有找到匹配的工具", noMatchHint: "试试更短的关键词，或浏览全部工具。", searching: "正在查找相关工具…",
     totalLabel: (count) => `${count} 个已上线工具`, resultsLabel: (count) => `${count} 个匹配工具`, categoryLabel: (count) => `${count} 个工具`,
     external: "独立产品", free: "免费", credits: (count) => `${count} 积分/次`, lifetime: (count) => `${count} 积分兑换`,
-    why: "为什么选择 OneShowTools", whySub: "从一个想法到可交付结果，为真实工作提供完整底座。",
+    why: "一个账号，管理工具和作品",
     capabilityCards: [["实用 AI 工具", "覆盖创作、学习和产品分析等常见任务。"], ["统一 AI Runtime", "支持多模型接入与统一管理。"], ["AI Agent", "在工作台选择并运行已发布的模板。"], ["统一积分体系", "各工具共享同一账户的积分余额。"], ["文件与任务管理", "登录后可查看任务记录和保存的文件。"]],
     stepsTitle: "如何使用 OneShowTools", steps: [["选择工具", "按分类或搜索找到适合的工具"], ["输入需求", "填写需求或上传素材"], ["AI 处理", "平台将任务交给对应的工具处理"], ["获取结果", "查看、保存或下载结果"]],
     ctaTitle: "工具如何收费？", ctaBody: "部分工具免费，其他工具按次扣除积分或一次兑换。提交前可查看费用。", pricingRules: "积分与退款规则",
     footer: "创作、学习和产品分析工具箱", product: "产品", resources: "资源", company: "公司", support: "支持",
   },
   en: {
-    landingNav: ["Tools", "AI Runtime", "AI Agents", "How it works", "Pricing"], navLabel: "Site navigation", menu: "Menu", brandHome: "OneShowTools home",
-    title: ["One account for", "all your AI tools"],
-    intro: "Find the right tool to write a song, edit a photo or learn English.",
+    landingNav: { tools: "Tools", examples: "Demos", platform: "AI Runtime", agents: "AI Agents", how: "How it works", pricing: "Pricing" }, navLabel: "Site navigation", menu: "Menu", brandHome: "OneShowTools home",
+    eyebrow: "Online AI tools",
+    title: ["AI tools for work,", "learning and creativity"],
+    intro: "Search by what you want to do, even if you don’t know the tool’s name. Sign in to track tasks and manage files in one workspace.",
     searchLabel: "Search tools", placeholder: "Search tools or tasks", search: "Search", clear: "Clear search", browse: "Browse all tools", login: "Log in", start: "Start free",
     popular: "Try",
     featured: "Popular", seeAll: "All tools",
@@ -33,14 +37,13 @@ const copyByLanguage = {
     loading: "Loading published tools…", error: "The tool directory is temporarily unavailable", empty: "No tools have been published yet", noMatch: "No matching tools", noMatchHint: "Try a shorter term or browse all tools.", searching: "Looking for related tools…",
     totalLabel: (count) => `${count} published tools`, resultsLabel: (count) => `${count} matches`, categoryLabel: (count) => `${count} tools`,
     external: "Independent product", free: "Free", credits: (count) => `${count} credits / run`, lifetime: (count) => `${count} credits · lifetime`,
-    why: "Why OneShowTools", whySub: "A practical foundation for moving from an idea to a delivered result.",
+    why: "One account for your tools and files", whySub: "Manage your model connections, tasks, files and credits from the same workspace.",
     capabilityCards: [["Online AI tools", "Create content, learn, and compare products."], ["Unified AI Runtime", "Manage supported model connections in one place."], ["AI Agents", "Run published agent templates from the workspace."], ["One credit system", "Supported tools share one account balance."], ["Files and tasks", "Log in to manage your saved files and task history."]],
     stepsTitle: "How OneShowTools works", steps: [["Choose a tool", "Find a tool by category or search"], ["Describe the task", "Enter your request or upload files"], ["AI processes", "The platform routes work to the right tool"], ["Get the result", "Review, save, or download the result"]],
     ctaTitle: "How much do tools cost?", ctaBody: "Some tools are free. Others show their per-use or one-time credit cost before you submit.", pricingRules: "Credits and refunds",
     footer: "A unified AI tools platform for everyday work.", product: "Product", resources: "Resources", company: "Company", support: "Support",
   },
 };
-const launchSlugs = ["ai-music-studio", "ai-outfit-changer"];
 const shortcuts = {
   'ai-music-studio': ['AI 音乐工作室','写词谱曲','Music studio','Create a song'],
   'ai-outfit-changer': ['AI 一键换装','试穿新造型','AI outfits','Try a new look'],
@@ -54,7 +57,6 @@ function shortcut(tool, en) {
   const row = shortcuts[tool.slug];
   return row ? row.slice(en ? 2 : 0) : en ? [tool.nameEn, tool.descriptionEn] : [tool.nameZh, tool.descriptionZh];
 }
-const navTargets = ["#tools", "#platform", "#agents", "#how", "#pricing"];
 const capabilityIcons = [SquaresFour, PlugsConnected, Robot, Coins, FolderOpen];
 const taskPrompts = {
   "ai-music-studio": ["写歌", "Make a song"],
@@ -64,8 +66,8 @@ const taskPrompts = {
 };
 const PAGE_SIZE = 12;
 
-function ToolLink({ tool, onRun, className, children }) {
-  return <a className={className} href={toolPublicHref(tool)} onClick={(event) => {
+function ToolLink({ tool, onRun, className, children, style }) {
+  return <a className={className} style={style} href={toolPublicHref(tool)} onClick={(event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     onRun(tool);
@@ -77,8 +79,8 @@ function ToolOrbit({ featuredTools, isEn, onRun, ToolIcon }) {
     <svg viewBox="0 0 600 420" aria-hidden="true">
       <g fill="none" stroke="#b6c8ff" transform="rotate(-16 300 210)">
         <ellipse cx="300" cy="210" rx="295" ry="128" />
-        <ellipse cx="300" cy="210" rx="246" ry="162" strokeDasharray="4 6" />
-        <ellipse cx="300" cy="210" rx="191" ry="104" stroke="white" strokeWidth="2" />
+        <ellipse cx="300" cy="210" rx="240" ry="165" strokeDasharray="4 6" />
+        <ellipse cx="300" cy="210" rx="191" ry="104" stroke="#dce6ff" />
       </g>
       <g fill="#8198ef" stroke="white" strokeWidth="2">
         <circle cx="291" cy="43" r="5" />
@@ -87,9 +89,12 @@ function ToolOrbit({ featuredTools, isEn, onRun, ToolIcon }) {
       </g>
     </svg>
     <div className="orbit-core"><img src="/brand/oneshowtools-mark-512.png" alt="" /></div>
-    <div className="orbit-tool-layer">{featuredTools.map(tool => <ToolLink key={tool.id} className="orbit-card" tool={tool} onRun={onRun}>
-      <ToolIcon tool={tool} size={34} /><span>{isEn ? tool.nameEn : tool.nameZh}</span>
-    </ToolLink>)}</div>
+    <div className="orbit-tool-layer">{featuredTools.map((tool, index) =>
+      <ToolLink key={tool.id} className="orbit-card" tool={tool} onRun={onRun}
+        style={{ "--phase": `${index * 360 / featuredTools.length - 123}deg` }}>
+        <ToolIcon tool={tool} size={34} loading="eager" /><span>{isEn ? tool.nameEn : tool.nameZh}</span>
+      </ToolLink>
+    )}</div>
   </div>;
 }
 
@@ -99,6 +104,10 @@ const clipSeconds = 12;
 
 function MusicPreview({ isEn }) {
   const audio = useRef(null);
+  useEffect(() => {
+    const element = audio.current;
+    return () => element.pause();
+  }, []);
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -142,7 +151,7 @@ function OutfitPreview({ isEn }) {
 
 function Sample({ isEn, music, tool, onRun }) {
   return <article className={music ? "home-sample song" : "home-sample fashion"}>
-    <h2>{isEn ? tool.nameEn : tool.nameZh}</h2>
+    <h3>{isEn ? tool.nameEn : tool.nameZh}</h3>
     <p>{music ? (isEn ? "A night drive, set to music" : "把城市夜色写成一首歌") : (isEn ? "From casual to formal" : "同一张照片，两套穿搭")}</p>
     {music ? <MusicPreview isEn={isEn} /> : <OutfitPreview isEn={isEn} />}
     <ToolLink tool={tool} onRun={onRun}>
@@ -190,8 +199,8 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
     initialSection.current = "";
     if (window.location.hash !== hash) return;
     if (hash === "#tools") directory.current?.scrollIntoView({ block: "start" });
-    else if (navTargets.includes(hash) || hash === "#resources") document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [catalogStatus]);
+    else if (Object.hasOwn(copy.landingNav, hash.slice(1)) || hash === "#resources") document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [catalogStatus, copy]);
 
   useEffect(() => {
     function dismissMenu(event) {
@@ -233,7 +242,6 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
     event.preventDefault();
     searchFor(input);
   }
-  const navLinks = (mobile = false) => copy.landingNav.map((label, index) => <a key={label} href={navTargets[index]} onClick={index === 0 ? browseAll : mobile ? () => { mobileMenu.current.open = false; } : undefined}>{label}</a>);
   const price = (tool) => {
     const count = Number(tool.creditCost || 0).toLocaleString(locale);
     if (tool.runtimeKind === "external-link") return copy.external;
@@ -243,7 +251,11 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
 
   const featuredTools = [...heroSlugs.map((slug) => publicTools.find((tool) => tool.slug === slug)).filter(Boolean), ...publicTools.filter((tool) => !heroSlugs.includes(tool.slug))].slice(0, 6);
   const prompts = featuredTools.filter(tool => taskPrompts[tool.slug]);
-  const examples = launchSlugs.map(slug => publicTools.find(tool => tool.slug === slug)).filter(Boolean);
+  const examples = featuredTools.filter(tool => heroSlugs.includes(tool.slug));
+  const navLinks = (mobile = false) => Object.entries(copy.landingNav).map(([id, label]) => {
+    if (id === "examples" && (!catalogReady || !examples.length)) return null;
+    return <a key={id} href={`#${id}`} onClick={id === "tools" ? browseAll : mobile ? () => { mobileMenu.current.open = false; } : undefined}>{label}</a>;
+  });
   const suggestions = catalogReady && input.trim() ? matchPublicTools(publicTools, input.trim(), []).slice(0, 4) : [];
 
   return <div className="guest-shell commercial-home" lang={isEn ? "en" : "zh-Hans"}>
@@ -253,7 +265,7 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
       <div>
         <button type="button" className="locale-button" onClick={onLocale}><Translate size={16} />{labels.language}</button>
         <button type="button" className="landing-login" onClick={onAuth}>{copy.login}</button>
-        <button type="button" className="primary-button" onClick={onAuth}>{copy.start}<ArrowRight size={15} /></button>
+        <button type="button" className="primary-button" onClick={onAuth}>{copy.start}</button>
         <details className="landing-mobile-menu" ref={mobileMenu} onKeyDown={(event) => {
           if (event.key === "Escape" && mobileMenu.current.open) {
             mobileMenu.current.open = false;
@@ -271,6 +283,7 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
     <main id="top">
       <section className="landing-hero">
         <div className="landing-hero-copy">
+          <span className="home-eyebrow">{copy.eyebrow}</span>
           <h1>{copy.title[0]}<br /><span>{copy.title[1]}</span></h1>
           <p>{copy.intro}</p>
           <form onFocus={() => setFocused(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); }} onKeyDown={e => { if (e.key === "Escape") setFocused(false); }} className="landing-search" role="search" onSubmit={submit}>
@@ -297,9 +310,12 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
           <ToolIcon tool={tool} size={28} /><span><strong>{shortcut(tool,isEn)[0]}</strong><small>{shortcut(tool,isEn)[1]}</small></span>
         </ToolLink>)}</div>
       </section>}
-      {catalogReady && examples.length > 0 && <section className="landing-product-stories" aria-label={isEn ? "Examples" : "体验示例"}>
-        {examples.map(tool => <Sample key={tool.id} isEn={isEn} music={tool.slug === launchSlugs[0]} tool={tool} onRun={onRun} />)}
-      </section>}
+      {catalogReady && examples.length > 0 &&
+        <StoryCarousel key={examples.map(tool => tool.slug).join(",")} items={examples} isEn={isEn}>
+          {tool => tool.slug === "ai-music-studio" || tool.slug === "ai-outfit-changer"
+            ? <Sample key={tool.id} isEn={isEn} music={tool.slug === "ai-music-studio"} tool={tool} onRun={onRun} />
+            : <HomeStorySample key={tool.id} tool={tool} isEn={isEn} onRun={onRun} ToolLink={ToolLink} ToolIcon={ToolIcon} />}
+        </StoryCarousel>}
 
       <section className="landing-section landing-directory" id="tools" aria-labelledby="home-directory-title">
         <header className="home-section-heading" tabIndex={-1} ref={directory}>
@@ -347,6 +363,6 @@ export function GuestHome({ locale, tools, manuals = [], categories, labels, cat
       {!isEn && <SearchTopics slug="home" />}
       {manuals.length > 0 && <section id="resources" className="landing-section landing-resources"><header><div><span><BookOpenText size={18} weight="duotone" /></span><h2>{isEn ? "Product guides" : "产品使用资料"}</h2></div><p>{isEn ? "Step-by-step guides maintained by the OneShowTools team." : "由 OneShowTools 团队持续维护的产品使用说明。"}</p></header><div>{manuals.map((manual) => <a key={manual.toolId} href={manual.url || `/help/${manual.slug}`}><span><BookOpenText size={21} weight="duotone" /></span><div><strong>{isEn ? (manual.titleEn || manual.titleZh) : manual.titleZh}</strong><p>{isEn ? (manual.summaryEn || manual.summaryZh) : manual.summaryZh}</p></div><ArrowRight size={16} /></a>)}</div></section>}
     </main>
-    <footer className="landing-footer"><div className="footer-brand"><Brand /><p>{copy.footer}</p></div><div><strong>{copy.product}</strong><a href="#tools" onClick={browseAll}>{copy.landingNav[0]}</a><a href="#platform">AI Runtime</a><a href="#agents">AI Agent</a></div><div><strong>{copy.resources}</strong><a href="#how">{copy.landingNav[3]}</a><button onClick={onAuth}>{isEn ? "Account" : "账户中心"}</button></div><div><strong>{copy.company}</strong><a href="https://www.oneshowailab.com/" target="_blank" rel="noreferrer">OneShow AI Lab</a></div><div><strong>{copy.support}</strong><button onClick={onAuth}>{copy.login}</button><button onClick={onLocale}>{labels.language}</button><a href="/legal/terms">{isEn ? "Terms" : "用户协议"}</a><a href="/legal/privacy">{isEn ? "Privacy" : "隐私政策"}</a><a href="/legal/credits">{isEn ? "Credits & refunds" : "积分与退款"}</a></div><div className="landing-footer-record"><span>© 2026 OneShowTools. All rights reserved.</span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2026052190号-2</a><a className="public-security-record" href="https://beian.mps.gov.cn/#/query/webSearch?code=33010602014865" target="_blank" rel="noopener noreferrer" aria-label="浙公网安备 33010602014865号，前往全国互联网安全管理服务平台查询"><img src="/gongan-beian.svg" alt="" />浙公网安备 33010602014865号</a></div></footer>
+    <footer className="landing-footer"><div className="footer-brand"><Brand /><p>{copy.footer}</p></div><div><strong>{copy.product}</strong><a href="#tools" onClick={browseAll}>{copy.landingNav.tools}</a><a href="#platform">AI Runtime</a><a href="#agents">AI Agent</a></div><div><strong>{copy.resources}</strong><a href="#how">{copy.landingNav.how}</a><button onClick={onAuth}>{isEn ? "Account" : "账户中心"}</button></div><div><strong>{copy.company}</strong><a href="https://www.oneshowailab.com/" target="_blank" rel="noreferrer">OneShow AI Lab</a></div><div><strong>{copy.support}</strong><button onClick={onAuth}>{copy.login}</button><button onClick={onLocale}>{labels.language}</button><a href="/legal/terms">{isEn ? "Terms" : "用户协议"}</a><a href="/legal/privacy">{isEn ? "Privacy" : "隐私政策"}</a><a href="/legal/credits">{isEn ? "Credits & refunds" : "积分与退款"}</a></div><div className="landing-footer-record"><span>© 2026 OneShowTools. All rights reserved.</span><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">浙ICP备2026052190号-2</a><a className="public-security-record" href="https://beian.mps.gov.cn/#/query/webSearch?code=33010602014865" target="_blank" rel="noopener noreferrer" aria-label="浙公网安备 33010602014865号，前往全国互联网安全管理服务平台查询"><img src="/gongan-beian.svg" alt="" />浙公网安备 33010602014865号</a></div></footer>
   </div>;
 }

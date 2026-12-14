@@ -6,6 +6,7 @@ const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "ut
 const styles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
 const homeSource = await readFile(new URL("../src/GuestHome.jsx", import.meta.url), "utf8");
 const homeStyles = await readFile(new URL("../src/guest-home.css", import.meta.url), "utf8");
+const carousel = await readFile(new URL("../src/StoryCarousel.jsx", import.meta.url), "utf8");
 const workbenchStyles = await readFile(new URL("../src/workbench.css", import.meta.url), "utf8");
 const mbtiStyles = await readFile(new URL("../src/mbti-personality-test.css", import.meta.url), "utf8");
 const tierListStyles = await readFile(new URL("../src/tier-list-generator.css", import.meta.url), "utf8");
@@ -82,9 +83,21 @@ test("original branded homepage retains live catalog discovery and reduced-motio
   assert.match(homeSource, /copy\.noMatch/);
   assert.match(homeSource, /copy\.totalLabel\(publicTools\.length\)/);
   assert.match(homeSource, /className="landing-orbit"/);
-  assert.match(homeSource, /className="landing-product-stories"/);
+  assert.match(homeSource, /<StoryCarousel .*items=\{examples\}/);
+  assert.match(carousel, /className="landing-product-stories"/);
   assert.match(homeSource, /href=\{toolPublicHref\(tool\)\}/);
   assert.match(homeSource, /HOME_ANSWER/);
   assert.match(homeStyles, /prefers-reduced-motion: reduce[\s\S]*\.orbit-tool-layer[^}]*animation: none/);
   assert.doesNotMatch(homeSource, /活跃用户|用户满意度|autoPlay|requestAnimationFrame/);
+});
+
+test("featured tools keep moving without automatic audio, hidden links or interaction interruptions", () => {
+  assert.match(homeStyles, /\.orbit-tool-layer \{ animation: home-orbit [\d.]+s linear infinite/);
+  assert.match(homeStyles, /\.landing-orbit:hover \.orbit-tool-layer \{ animation-play-state: paused/);
+  assert.match(homeStyles, /\.story-viewport [^{]*\{[^}]*touch-action: pan-y pinch-zoom/);
+  assert.match(carousel, /prefers-reduced-motion: reduce/);
+  assert.match(carousel, /inert=\{page !== index\}/);
+  assert.match(carousel, /visible && !hovered && !focused && !playing && !touching/);
+  assert.match(carousel, /clearTimeout\(timer\)/);
+  assert.doesNotMatch(carousel, /\.play\(|autoPlay/);
 });

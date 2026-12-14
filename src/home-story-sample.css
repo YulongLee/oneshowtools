@@ -1,0 +1,12 @@
+.story-sample > .tool-icon {
+  width: 36px; height: 36px; margin-bottom: 12px; border-radius: 10px;
+}
+.story-sample .story-sample-art {
+  position: absolute; top: 50%; right: 5%; transform: translateY(-50%); width: min(39%, 220px);
+  background: #ffffffed; border-radius: 7% / 11%; box-shadow: 0 8px 24px #24396e10;
+  font-size: 17px; fill: #263e65; pointer-events: none;
+}
+@media (max-width: 640px), (min-width: 741px) and (max-width: 900px) {
+  .story-sample > .tool-icon { width: 30px; height: 30px; margin-bottom: 8px; }
+  .story-sample .story-sample-art { right: 3%; width: 38%; }
+}
