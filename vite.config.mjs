@@ -5,6 +5,7 @@ export default defineConfig({
   build: {
     outDir: "dist/client",
     rollupOptions: {
+      input: { main: "index.html", admin: "admin.html" },
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;

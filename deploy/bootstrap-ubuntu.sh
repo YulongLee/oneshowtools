@@ -42,6 +42,7 @@ if [[ -n "$SOURCE_DIR" ]]; then
   [[ -f "$SOURCE_DIR/.production.env" ]] || { echo "Missing uploaded production environment" >&2; exit 1; }
   [[ -f "$SOURCE_DIR/deploy/systemd/oneshowtools.service" ]] || { echo "Missing systemd template" >&2; exit 1; }
   [[ -f "$SOURCE_DIR/deploy/nginx/oneshowtools.conf" ]] || { echo "Missing Nginx template" >&2; exit 1; }
+  [[ -f "$SOURCE_DIR/deploy/nginx/reload-after-certbot-renewal.sh" ]] || { echo "Missing Certbot reload hook" >&2; exit 1; }
   [[ -n "$LETSENCRYPT_EMAIL" ]] || { echo "DEPLOY_LETSENCRYPT_EMAIL is required" >&2; exit 1; }
 
   install -m 0640 -o root -g oneshowtools "$SOURCE_DIR/.production.env" "$ENV_DIR/oneshowtools.env"
@@ -93,6 +94,11 @@ EOF
     "$SOURCE_DIR/deploy/nginx/oneshowtools.conf" > /etc/nginx/sites-available/oneshowtools.conf
   nginx -t
   systemctl reload nginx
+
+  install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
+  install -m 0755 "$SOURCE_DIR/deploy/nginx/reload-after-certbot-renewal.sh" \
+    /etc/letsencrypt/renewal-hooks/deploy/50-reload-oneshowtools-nginx
+  systemctl enable --now certbot.timer
 fi
 
 echo "Bootstrap complete."

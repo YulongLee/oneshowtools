@@ -418,44 +418,85 @@ async function handleMfa(request, path, context) {
   return null;
 }
 
-function overview(request) {
+function overview(request, { canReadBilling, includeBreakdowns = false, generatedAt = now() }) {
   const { url } = parsePage(request);
   const days = [7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
-  const since = now() - days * 86400000;
+  const since = generatedAt - days * 86400000;
   const count = (sql, ...params) => Number(db.prepare(sql).get(...params)?.count || 0);
   const sum = (sql, ...params) => Number(db.prepare(sql).get(...params)?.total || 0);
+  const taskDays = db.prepare(`
+    SELECT date(created_at / 1000, 'unixepoch') AS day, COUNT(*) AS executions,
+      SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
+      SUM(CASE WHEN status IN ('failed','waiting_for_runtime') THEN 1 ELSE 0 END) AS failed
+    FROM tasks WHERE created_at BETWEEN ? AND ? GROUP BY day ORDER BY day
+  `).all(since, generatedAt);
+  const toolUsage = { executions: 0, completed: 0, failed: 0 };
+  for (const row of taskDays) {
+    toolUsage.executions += row.executions;
+    toolUsage.completed += row.completed;
+    toolUsage.failed += row.failed;
+  }
+  const paymentsByCurrency = canReadBilling ? db.prepare(`
+    SELECT UPPER(currency) AS currency, SUM(amount_minor) AS amountMinor
+    FROM commercial_orders WHERE status = 'paid' GROUP BY UPPER(currency) ORDER BY UPPER(currency)
+  `).all() : undefined;
   return {
     windowDays: days,
+    ...(includeBreakdowns ? {
+      paymentsByCurrency,
+      toolUsage,
+      taskTrends: taskDays.map(({ day, executions, completed }) => ({ day, executions, completed })),
+    } : {}),
     metrics: {
       users: count("SELECT COUNT(*) AS count FROM users"),
-      newUsers: count("SELECT COUNT(*) AS count FROM users WHERE created_at >= ?", since),
+      newUsers: count("SELECT COUNT(*) AS count FROM users WHERE created_at BETWEEN ? AND ?", since, generatedAt),
       verifiedUsers: count("SELECT COUNT(*) AS count FROM users WHERE email_verified = 1"),
       suspendedUsers: count("SELECT COUNT(*) AS count FROM users WHERE status = 'suspended'"),
-      activeUsers: count("SELECT COUNT(DISTINCT user_id) AS count FROM sessions WHERE last_seen_at >= ?", since),
+      activeUsers: count("SELECT COUNT(DISTINCT user_id) AS count FROM sessions WHERE last_seen_at BETWEEN ? AND ?", since, generatedAt),
       tasks: count("SELECT COUNT(*) AS count FROM tasks"),
-      recentTasks: count("SELECT COUNT(*) AS count FROM tasks WHERE created_at >= ?", since),
-      failedTasks: count("SELECT COUNT(*) AS count FROM tasks WHERE status IN ('failed','waiting_for_runtime') AND created_at >= ?", since),
+      recentTasks: toolUsage.executions,
+      failedTasks: toolUsage.failed,
       files: count("SELECT COUNT(*) AS count FROM files"),
       storageBytes: sum("SELECT COALESCE(SUM(size_bytes),0) AS total FROM files"),
       creditLiability: sum("SELECT COALESCE(SUM(amount),0) AS total FROM credit_ledger"),
       subscriptions: count("SELECT COUNT(*) AS count FROM subscriptions WHERE status IN ('active','trialing')"),
-      orders: count("SELECT COUNT(*) AS count FROM commercial_orders"),
-      paymentVolumeMinor: sum("SELECT COALESCE(SUM(amount_minor),0) AS total FROM commercial_orders WHERE status = 'paid'"),
+      ...(canReadBilling ? {
+        orders: count("SELECT COUNT(*) AS count FROM commercial_orders"),
+        // Legacy aggregate only; display the separate amounts in paymentsByCurrency.
+        paymentVolumeMinor: paymentsByCurrency.reduce((total, row) => total + row.amountMinor, 0),
+      } : {}),
       tools: count("SELECT COUNT(*) AS count FROM tools WHERE active = 1"),
       openAlerts: count("SELECT COUNT(*) AS count FROM operational_alerts WHERE status = 'open'"),
       queuedJobs: count("SELECT COUNT(*) AS count FROM operational_jobs WHERE status IN ('queued','retrying','quarantined')"),
       emailFailures: count("SELECT COUNT(*) AS count FROM operational_jobs WHERE kind = 'email' AND status IN ('failed','quarantined')"),
     },
+    // Email and SMS also generate security events. Only mini-program logins lack a login audit.
     trends: db.prepare(`
+      WITH activity AS (
+        SELECT created_at, 1 AS registration FROM users WHERE created_at BETWEEN :since AND :generatedAt
+        UNION ALL
+        SELECT created_at, 0 FROM audit_events
+        WHERE action IN ('user.login', 'user.login.sms') AND created_at BETWEEN :since AND :generatedAt
+        UNION ALL
+        SELECT created_at, 0 FROM security_events
+        WHERE action = 'auth.wechat_miniprogram' AND result = 'success' AND created_at BETWEEN :since AND :generatedAt
+      )
       SELECT date(created_at / 1000, 'unixepoch') AS day,
-        SUM(CASE WHEN action = 'user.register' THEN 1 ELSE 0 END) AS registrations,
-        SUM(CASE WHEN action = 'user.login' THEN 1 ELSE 0 END) AS logins
-      FROM audit_events WHERE created_at >= ? GROUP BY day ORDER BY day
-    `).all(since),
+        SUM(registration) AS registrations, SUM(1 - registration) AS logins
+      FROM activity GROUP BY day ORDER BY day
+    `).all({ since, generatedAt }),
   };
 }
 
-function listUsers(request) {
+function customerAccess(context) {
+  return {
+    billing: context.permissions.includes("billing.read"),
+    credits: context.permissions.includes("credits.read"),
+    assignMembership: context.permissions.includes("billing.manage"),
+  };
+}
+
+function listUsers(request, { billing, credits }) {
   const { url, page, pageSize, offset } = parsePage(request);
   const query = String(url.searchParams.get("q") || "").trim().slice(0, 100);
   const status = String(url.searchParams.get("status") || "");
@@ -469,30 +510,29 @@ function listUsers(request) {
   const users = db.prepare(`
     SELECT u.id, u.name, u.email, u.locale, u.email_verified AS emailVerified, u.status,
       u.created_at AS createdAt, u.updated_at AS updatedAt,
-      COALESCE((SELECT SUM(amount) FROM credit_ledger WHERE user_id = u.id), 0) AS credits,
+      ${credits ? "COALESCE((SELECT SUM(amount) FROM credit_ledger WHERE user_id = u.id), 0) AS credits," : ""}
       (SELECT COUNT(*) FROM tasks WHERE user_id = u.id) AS tasks,
       (SELECT COUNT(*) FROM files WHERE user_id = u.id) AS files,
-      (SELECT MAX(last_seen_at) FROM sessions WHERE user_id = u.id) AS lastSeenAt,
-      COALESCE((SELECT p.code FROM user_membership_overrides o JOIN plans p ON p.id = o.plan_id
+      (SELECT MAX(last_seen_at) FROM sessions WHERE user_id = u.id) AS lastSeenAt
+      ${billing ? `, COALESCE((SELECT p.code FROM user_membership_overrides o JOIN plans p ON p.id = o.plan_id
         WHERE o.user_id = u.id AND o.status = 'active' AND (o.expires_at IS NULL OR o.expires_at > ${Date.now()})),
         (SELECT p.code FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = u.id
           AND s.status IN ('active','trialing') AND (s.current_period_end IS NULL OR s.current_period_end > ${Date.now()})
-          ORDER BY s.created_at DESC LIMIT 1), 'free') AS membershipCode
+          ORDER BY s.created_at DESC LIMIT 1), 'free') AS membershipCode` : ""}
     FROM users u ${where} ORDER BY u.created_at DESC LIMIT ? OFFSET ?
   `).all(...params, pageSize, offset).map((row) => ({ ...row, emailVerified: Boolean(row.emailVerified) }));
   return { users, page, pageSize, total, pages: Math.ceil(total / pageSize) };
 }
 
-function customerDetail(userId) {
+function customerDetail(userId, { billing, credits, assignMembership }) {
   const user = db.prepare(`
     SELECT id, name, email, locale, email_verified AS emailVerified, status,
       created_at AS createdAt, updated_at AS updatedAt FROM users WHERE id = ?
   `).get(userId);
   if (!user) return null;
-  const membership = effectiveMembership(userId);
+  const membership = billing ? effectiveMembership(userId) : null;
   return {
     user: { ...user, emailVerified: Boolean(user.emailVerified) },
-    balance: Number(db.prepare("SELECT COALESCE(SUM(amount),0) AS balance FROM credit_ledger WHERE user_id = ?").get(userId).balance),
     sessions: db.prepare(`
       SELECT id, created_at AS createdAt, last_seen_at AS lastSeenAt, expires_at AS expiresAt, user_agent AS userAgent
       FROM sessions WHERE user_id = ? ORDER BY last_seen_at DESC LIMIT 20
@@ -501,13 +541,16 @@ function customerDetail(userId) {
       SELECT action, result, correlation_id AS correlationId, created_at AS createdAt
       FROM security_events WHERE user_id = ? ORDER BY created_at DESC LIMIT 30
     `).all(userId),
-    credits: db.prepare(`
-      SELECT id, type, amount, description_zh AS descriptionZh, description_en AS descriptionEn,
-        reference_type AS referenceType, reference_id AS referenceId, created_at AS createdAt
-      FROM credit_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 50
-    `).all(userId),
+    ...(credits ? {
+      balance: Number(db.prepare("SELECT COALESCE(SUM(amount),0) AS balance FROM credit_ledger WHERE user_id = ?").get(userId).balance),
+      credits: db.prepare(`
+        SELECT id, type, amount, description_zh AS descriptionZh, description_en AS descriptionEn,
+          reference_type AS referenceType, reference_id AS referenceId, created_at AS createdAt
+        FROM credit_ledger WHERE user_id = ? ORDER BY created_at DESC LIMIT 50
+      `).all(userId),
+    } : {}),
     tasks: db.prepare(`
-      SELECT t.id, t.status, t.credit_cost AS creditCost, t.created_at AS createdAt,
+      SELECT t.id, t.status, ${credits ? "t.credit_cost AS creditCost," : ""} t.created_at AS createdAt,
         tools.name_zh AS toolNameZh, tools.name_en AS toolNameEn
       FROM tasks t JOIN tools ON tools.id = t.tool_id WHERE t.user_id = ? ORDER BY t.created_at DESC LIMIT 30
     `).all(userId),
@@ -515,21 +558,23 @@ function customerDetail(userId) {
       SELECT id, name, mime_type AS mimeType, size_bytes AS sizeBytes, created_at AS createdAt
       FROM files WHERE user_id = ? ORDER BY created_at DESC LIMIT 30
     `).all(userId),
-    membership,
-    membershipPlans: membershipPlans(),
-    fileQuota: {
-      used: Number(db.prepare("SELECT COUNT(*) AS count FROM files WHERE user_id = ?").get(userId).count),
-      limit: Number(membership.fileLimit || 100),
-    },
-    subscriptions: db.prepare(`
-      SELECT s.id, s.provider, s.status, s.current_period_end AS currentPeriodEnd,
-        p.name_zh AS nameZh, p.name_en AS nameEn
-      FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = ? ORDER BY s.created_at DESC
-    `).all(userId),
-    invoices: db.prepare(`
-      SELECT id, provider, status, amount_paid AS amountPaid, currency, hosted_url AS hostedUrl, created_at AS createdAt
-      FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 30
-    `).all(userId),
+    ...(billing ? {
+      membership,
+      ...(assignMembership ? { membershipPlans: membershipPlans() } : {}),
+      fileQuota: {
+        used: Number(db.prepare("SELECT COUNT(*) AS count FROM files WHERE user_id = ?").get(userId).count),
+        limit: Number(membership.fileLimit || 100),
+      },
+      subscriptions: db.prepare(`
+        SELECT s.id, s.provider, s.status, s.current_period_end AS currentPeriodEnd,
+          p.name_zh AS nameZh, p.name_en AS nameEn
+        FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = ? ORDER BY s.created_at DESC
+      `).all(userId),
+      invoices: db.prepare(`
+        SELECT id, provider, status, amount_paid AS amountPaid, currency, hosted_url AS hostedUrl, created_at AS createdAt
+        FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 30
+      `).all(userId),
+    } : {}),
     notes: db.prepare(`
       SELECT n.id, n.category, n.body, n.created_at AS createdAt, a.email AS authorEmail
       FROM support_notes n LEFT JOIN users a ON a.id = n.author_user_id
@@ -724,13 +769,19 @@ async function approveAction(request, path, context) {
   return json({ ok: true, ledgerId, balance: beforeBalance + payload.amount });
 }
 
+const publicToolIconColumns = `
+  t.icon, b.accent_color AS iconColor, b.background_color AS iconBackground,
+  CASE WHEN b.object_key IS NOT NULL
+    THEN '/api/tools/' || t.slug || '/icon?v=' || b.updated_at ELSE NULL END AS iconUrl
+`;
+
 function listTools() {
   const featured = parseJson(db.prepare("SELECT value_json FROM platform_settings WHERE key = 'marketplace.featured_tools'").get()?.value_json, { toolSlugs: [] });
   const featuredSlugs = Array.isArray(featured?.toolSlugs) ? featured.toolSlugs : [];
   return db.prepare(`
     SELECT t.id, t.slug, t.name_zh AS nameZh, t.name_en AS nameEn,
       t.description_zh AS descriptionZh, t.description_en AS descriptionEn,
-      t.category, t.icon, t.credit_cost AS creditCost, t.runtime_kind AS runtimeKind,
+      t.category, t.credit_cost AS creditCost, t.runtime_kind AS runtimeKind,
       t.runtime_status AS runtimeStatus, t.active,
       COALESCE((SELECT lifecycle_state FROM tool_versions WHERE tool_id = t.id ORDER BY version DESC LIMIT 1),
         CASE WHEN t.active = 1 THEN 'published' ELSE 'draft' END) AS lifecycleState,
@@ -738,10 +789,7 @@ function listTools() {
       (SELECT status FROM tool_health_reports WHERE tool_id = t.id ORDER BY reported_at DESC LIMIT 1) AS healthStatus,
       (SELECT latency_ms FROM tool_health_reports WHERE tool_id = t.id ORDER BY reported_at DESC LIMIT 1) AS latencyMs,
       (SELECT reported_at FROM tool_health_reports WHERE tool_id = t.id ORDER BY reported_at DESC LIMIT 1) AS healthReportedAt,
-      b.accent_color AS iconColor, b.background_color AS iconBackground,
-      b.updated_at AS brandingUpdatedAt,
-      CASE WHEN b.object_key IS NOT NULL
-        THEN '/api/tools/' || t.slug || '/icon?v=' || b.updated_at ELSE NULL END AS iconUrl
+      b.updated_at AS brandingUpdatedAt, ${publicToolIconColumns}
     FROM tools t LEFT JOIN tool_branding b ON b.tool_id = t.id ORDER BY t.name_en
   `).all().map((tool) => {
     const featuredIndex = featuredSlugs.indexOf(tool.slug);
@@ -1049,34 +1097,71 @@ function operations() {
   };
 }
 
-function commandCenter(request) {
-  const base = overview(request);
+function commandDay(generatedAt, canReadBilling) {
+  const timezone = "Asia/Shanghai";
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(generatedAt);
+  const start = Date.parse(`${day}T00:00:00+08:00`);
+  const bounds = { start, generatedAt, previousStart: start - 86400000, previousEnd: generatedAt - 86400000 };
+  const today = { day, timezone, previous: {} };
+  const sources = { registrations: "users", tasks: "tasks" };
+  if (canReadBilling) sources.orders = "commercial_orders";
+  for (const [key, table] of Object.entries(sources)) {
+    const counts = db.prepare(`
+      SELECT COUNT(*) FILTER (WHERE created_at >= :start) AS currentCount,
+        COUNT(*) FILTER (WHERE created_at <= :previousEnd) AS previousCount
+      FROM ${table} WHERE created_at BETWEEN :previousStart AND :generatedAt
+    `).get(bounds);
+    today[key] = counts.currentCount;
+    today.previous[key] = counts.previousCount;
+  }
+  if (!canReadBilling) return today;
+
+  // First success per order, before windowing: a repeated callback must not move a payment to a later day.
+  const payments = db.prepare(`
+    WITH successes AS (
+      SELECT order_id, MIN(COALESCE(occurred_at, created_at)) AS succeeded_at
+      FROM commercial_payment_events
+      WHERE status = 'processed' AND event_type = 'payment.succeeded'
+      GROUP BY order_id
+    ), receipts AS (
+      SELECT UPPER(o.currency) AS currency, o.amount_minor, COALESCE(s.succeeded_at, o.updated_at) AS paid_at
+      FROM commercial_orders o LEFT JOIN successes s ON s.order_id = o.id
+      WHERE o.status = 'paid'
+    )
+    SELECT paid_at >= :start AS isToday, currency, SUM(amount_minor) AS amountMinor, COUNT(*) AS count
+    FROM receipts WHERE paid_at BETWEEN :start AND :generatedAt OR paid_at BETWEEN :previousStart AND :previousEnd
+    GROUP BY isToday, currency ORDER BY currency
+  `).all(bounds);
+  today.payments = [];
+  today.previous.payments = [];
+  for (const { isToday, ...payment } of payments) {
+    (isToday ? today : today.previous).payments.push(payment);
+  }
+  return today;
+}
+
+function commandCenter(request, context) {
+  const generatedAt = now();
+  const canReadBilling = context.permissions.includes("billing.read");
+  const base = overview(request, { includeBreakdowns: true, generatedAt, canReadBilling });
   const heartbeat = db.prepare("SELECT * FROM observability_heartbeats WHERE collector = 'local'").get();
   const newest = Number(db.prepare("SELECT MAX(collected_at) AS value FROM metric_samples").get()?.value || 0);
-  const freshnessMs = newest ? now() - newest : null;
-  const toolUsage = db.prepare(`
-    SELECT COUNT(*) AS executions,
-      SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
-      SUM(CASE WHEN status IN ('failed','waiting_for_runtime') THEN 1 ELSE 0 END) AS failed
-    FROM tasks WHERE created_at >= ?
-  `).get(now() - base.windowDays * 86400000);
+  const freshnessMs = newest ? generatedAt - newest : null;
   return {
     ...base,
+    today: commandDay(generatedAt, canReadBilling),
     meta: {
       window: `${base.windowDays}d`,
       comparisonWindow: `previous_${base.windowDays}d`,
       timezone: process.env.ADMIN_TIMEZONE || "Asia/Shanghai",
       currency: process.env.ADMIN_REPORTING_CURRENCY || "USD",
-      generatedAt: now(),
+      generatedAt,
       newestMetricAt: newest || null,
       freshnessMs,
       monitoringStatus: !heartbeat ? "not_reporting" : freshnessMs > 180000 ? "stale" : heartbeat.status,
       metricDefinition: "Persisted domain records and registered local infrastructure samples",
-    },
-    toolUsage: {
-      executions: Number(toolUsage.executions || 0),
-      completed: Number(toolUsage.completed || 0),
-      failed: Number(toolUsage.failed || 0),
     },
     criticalAlerts: db.prepare(`
       SELECT id, severity, kind, title, target_type AS targetType, target_id AS targetId,
@@ -1196,20 +1281,22 @@ function toolAnalytics(request) {
   const { url } = parsePage(request);
   const days = [1, 7, 30, 90].includes(Number(url.searchParams.get("days")))
     ? Number(url.searchParams.get("days")) : 30;
-  const since = now() - days * 86400000;
+  const generatedAt = now();
+  const since = generatedAt - days * 86400000;
   const tools = db.prepare(`
-    SELECT tools.id, tools.slug, tools.name_zh AS nameZh, tools.name_en AS nameEn,
-      tools.runtime_kind AS runtimeKind, tools.runtime_status AS runtimeStatus,
-      COUNT(t.id) AS executions,
-      COUNT(DISTINCT t.user_id) AS uniqueUsers,
-      SUM(CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END) AS completed,
-      SUM(CASE WHEN t.status IN ('failed','waiting_for_runtime') THEN 1 ELSE 0 END) AS failed,
-      SUM(CASE WHEN t.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
-      COALESCE(SUM(CASE WHEN t.status = 'completed' THEN t.credit_cost ELSE 0 END),0) AS creditsConsumed,
-      MAX(t.created_at) AS lastEventAt
-    FROM tools LEFT JOIN tasks t ON t.tool_id = tools.id AND t.created_at >= ?
-    GROUP BY tools.id ORDER BY executions DESC, tools.name_en
-  `).all(since).map((row) => {
+    SELECT t.id, t.slug, t.name_zh AS nameZh, t.name_en AS nameEn,
+      t.runtime_kind AS runtimeKind, t.runtime_status AS runtimeStatus, ${publicToolIconColumns},
+      COUNT(tasks.id) AS executions,
+      COUNT(DISTINCT tasks.user_id) AS uniqueUsers,
+      SUM(CASE WHEN tasks.status = 'completed' THEN 1 ELSE 0 END) AS completed,
+      SUM(CASE WHEN tasks.status IN ('failed','waiting_for_runtime') THEN 1 ELSE 0 END) AS failed,
+      SUM(CASE WHEN tasks.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
+      COALESCE(SUM(CASE WHEN tasks.status = 'completed' THEN tasks.credit_cost ELSE 0 END),0) AS creditsConsumed,
+      MAX(tasks.created_at) AS lastEventAt
+    FROM tools t LEFT JOIN tool_branding b ON b.tool_id = t.id
+    LEFT JOIN tasks ON tasks.tool_id = t.id AND tasks.created_at BETWEEN ? AND ?
+    GROUP BY t.id ORDER BY executions DESC, t.name_en
+  `).all(since, generatedAt).map((row) => {
     const executions = Number(row.executions || 0);
     return {
       ...row,
@@ -1220,7 +1307,7 @@ function toolAnalytics(request) {
       cancelled: Number(row.cancelled || 0),
       creditsConsumed: Number(row.creditsConsumed || 0),
       successRate: executions ? Number(row.completed || 0) / executions : null,
-      reportingStatus: row.lastEventAt ? (now() - row.lastEventAt > 7 * 86400000 ? "stale" : "reporting") : "not_reporting",
+      reportingStatus: row.lastEventAt ? (generatedAt - row.lastEventAt > 7 * 86400000 ? "stale" : "reporting") : "not_reporting",
       costStatus: "unavailable",
     };
   });
@@ -1229,7 +1316,7 @@ function toolAnalytics(request) {
     meta: {
       windowDays: days,
       timezone: process.env.ADMIN_TIMEZONE || "Asia/Shanghai",
-      generatedAt: now(),
+      generatedAt,
       definition: "Persisted task lifecycle records; customer content excluded",
     },
   };
@@ -1560,11 +1647,11 @@ export function createAdminHandler(dependencies) {
 
     if (path === "/api/admin/v1/overview" && request.method === "GET") {
       const denied = requirePermission(context, "dashboard.read"); if (denied) return denied;
-      return json(overview(request));
+      return json(overview(request, { canReadBilling: context.permissions.includes("billing.read") }));
     }
     if (path === "/api/admin/v1/command-center" && request.method === "GET") {
       const denied = requirePermission(context, "dashboard.read"); if (denied) return denied;
-      return json(commandCenter(request));
+      return json(commandCenter(request, context));
     }
     if (path === "/api/admin/v1/credits/ledger" && request.method === "GET") {
       const denied = requirePermission(context, "credits.read"); if (denied) return denied;
@@ -1934,20 +2021,21 @@ export function createAdminHandler(dependencies) {
     }
     if (path === "/api/admin/v1/users" && request.method === "GET") {
       const denied = requirePermission(context, "users.read"); if (denied) return denied;
-      return json(listUsers(request));
+      return json(listUsers(request, customerAccess(context)));
     }
     const detailMatch = path.match(/^\/api\/admin\/v1\/users\/([^/]+)$/);
     if (detailMatch && request.method === "GET") {
       const denied = requirePermission(context, "users.read"); if (denied) return denied;
-      const detail = customerDetail(detailMatch[1]);
+      const detail = customerDetail(detailMatch[1], customerAccess(context));
       if (!detail) return fail("USER_NOT_FOUND", 404);
       richAudit({ request, actor: context.user, roles: context.roles, permission: "users.read", action: "admin.user.read", targetType: "user", targetId: detailMatch[1] });
       return json(detail);
     }
     if (path === "/api/admin/v1/tasks" && request.method === "GET") {
       const denied = requirePermission(context, "users.read"); if (denied) return denied;
+      const { credits } = customerAccess(context);
       return json({ tasks: db.prepare(`
-        SELECT t.id, t.status, t.credit_cost AS creditCost, t.created_at AS createdAt,
+        SELECT t.id, t.status, ${credits ? "t.credit_cost AS creditCost," : ""} t.created_at AS createdAt,
           u.email, u.name, tools.name_zh AS toolNameZh, tools.name_en AS toolNameEn
         FROM tasks t JOIN users u ON u.id = t.user_id JOIN tools ON tools.id = t.tool_id
         ORDER BY t.created_at DESC LIMIT 200

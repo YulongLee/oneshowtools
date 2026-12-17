@@ -1,23 +1,29 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AdminBrand, AdminFrame, adminRole, publicHome } from "./AdminFrame.jsx";
+import { AdminOverview } from "./AdminOverview.jsx";
+import { loadDashboard } from "./admin-dashboard.mjs";
+import { ToolsView } from "./AdminTools.jsx";
+import { ProductToolIcon } from "./ProductToolIcon.jsx";
+import "./admin-console.css";
 import QRCode from "qrcode";
 import {
   Pulse, ArrowClockwise, Bank, Bell, Check, CheckCircle, Coins, CreditCard,
   File, Gauge, Gear, Globe, IdentificationCard, Key, ListChecks, LockKey,
-  MagnifyingGlass, Package, Receipt, ShieldCheck, SignOut, SpinnerGap, Storefront,
-  Translate, User, UserCircle, Users, Warning, Wrench, X, ChartLineUp, HardDrives,
-  BookOpenText, Gift, Megaphone, CaretUp, CaretDown,
+  MagnifyingGlass, Receipt, ShieldCheck, SpinnerGap, Storefront,
+  UserCircle, Users, Warning, X, ChartLineUp, HardDrives,
+  BookOpenText, Gift, Megaphone,
   Binoculars, Lightning, LinkSimple, TrendUp, ChatCircleDots, PaperPlaneTilt, MusicNotes, ImageSquare, Clock, Robot,
   Copy as CopyIcon, DownloadSimple, Plus, QrCode, Target, ArrowRight, Eye,
 } from "@phosphor-icons/react";
 
 const copy = {
   "zh-CN": {
-    console: "商业管理后台", loading: "正在加载安全管理后台…", signIn: "管理员登录",
+    console: "管理后台", loading: "正在加载…", signIn: "管理员登录",
     signInBody: "使用已获得管理员授权的邮箱或手机号登录。", email: "管理员邮箱", emailStatus: "邮箱状态",
     password: "密码", secureLogin: "安全登录", back: "返回 OneShowTools", emailLogin: "邮箱密码", smsLogin: "手机号验证码",
     phone: "手机号", smsCode: "短信验证码", sendSmsCode: "获取验证码", resendSmsIn: "秒后重试", smsCodeSent: "验证码已发送，请查看手机。",
     noPermission: "当前账户没有管理员权限。", loginFailed: "登录失败，请检查邮箱、密码和验证状态。",
-    loadFailed: "管理数据加载失败，请稍后重试。", overview: "经营概览", command: "指挥中心", users: "用户运营", promotion: "推广中心",
+    loadFailed: "管理数据加载失败，请稍后重试。", overview: "经营概览", command: "经营总览", users: "用户运营", promotion: "推广中心",
     creditLedger: "积分与账本", finance: "财务与对账", analytics: "工具分析", infrastructure: "系统健康",
     intelligence: "市场情报", runIntelligence: "立即看盘", intelligenceAgent: "需求分析 Agent",
     supportCenter: "客服中心", supportQueue: "客服工单", supportKnowledge: "解决方案知识库", awaitingAgent: "待处理工单", inProgress: "处理中", resolvedSupport: "已解决",
@@ -44,7 +50,7 @@ const copy = {
     intelligenceChat: "与情报助手沟通", chatHint: "针对当前日报继续追问需求场景、产品边界和商业化方案。",
     chatPlaceholder: "例如：这个需求最适合哪些用户？最小版本应该做什么？", sendQuestion: "发送问题",
     chatNeedsReport: "生成成功的日报后即可开始沟通。", citedEvidence: "引用证据", suggestedQuestion: "你还可以问",
-    commerce: "支付与积分", tools: "工具治理", operations: "作业与告警", privacy: "隐私合规",
+    commerce: "支付与积分", tools: "工具管理", operations: "作业与告警", privacy: "隐私合规",
     audit: "审计日志", admins: "权限管理", refresh: "刷新", logout: "退出",
     searchUser: "搜索用户 ID、姓名或邮箱", search: "搜索", all: "全部", active: "正常",
     suspended: "已封禁", verified: "已验证", unverified: "待验证", credits: "积分",
@@ -106,12 +112,12 @@ const copy = {
     metric: "指标", currentValue: "当前值", freshness: "新鲜度", monitoring: "监控状态",
   },
   en: {
-    console: "Commercial Admin", loading: "Loading secure administration…", signIn: "Administrator sign in",
+    console: "Admin", loading: "Loading…", signIn: "Administrator sign in",
     signInBody: "Use an authorized email or mobile account to sign in.", email: "Administrator email", emailStatus: "Email status",
     password: "Password", secureLogin: "Secure sign in", back: "Back to OneShowTools", emailLogin: "Email & password", smsLogin: "Mobile code",
     phone: "Mobile number", smsCode: "Verification code", sendSmsCode: "Send code", resendSmsIn: "s to retry", smsCodeSent: "Code sent. Check your phone.",
     noPermission: "This account does not have administrator access.", loginFailed: "Sign in failed. Check the email, password, and verification status.",
-    loadFailed: "Admin data could not be loaded.", overview: "Overview", command: "Command Center", users: "Customers", promotion: "Promotion Center",
+    loadFailed: "Admin data could not be loaded.", overview: "Overview", command: "Overview", users: "Customers", promotion: "Promotion Center",
     creditLedger: "Credits & Ledger", finance: "Finance & Reconciliation", analytics: "Tool Analytics", infrastructure: "System Health",
     intelligence: "Market Intelligence", runIntelligence: "Run analysis", intelligenceAgent: "Demand Analysis Agent",
     supportCenter: "Support Center", supportQueue: "Support tickets", supportKnowledge: "Resolution knowledge", awaitingAgent: "Pending tickets", inProgress: "In progress", resolvedSupport: "Resolved",
@@ -138,7 +144,7 @@ const copy = {
     intelligenceChat: "Discuss with intelligence", chatHint: "Ask follow-up questions about demand, scope, and commercialization. Answers remain in Chinese.",
     chatPlaceholder: "例如：这个需求最适合哪些用户？最小版本应该做什么？", sendQuestion: "发送问题",
     chatNeedsReport: "生成成功的日报后即可开始沟通。", citedEvidence: "引用证据", suggestedQuestion: "你还可以问",
-    commerce: "Commerce & Credits", tools: "Tool Governance", operations: "Jobs & Alerts", privacy: "Privacy",
+    commerce: "Commerce & Credits", tools: "Tools", operations: "Jobs & Alerts", privacy: "Privacy",
     audit: "Audit Log", admins: "Access Control", refresh: "Refresh", logout: "Sign out",
     searchUser: "Search user ID, name, or email", search: "Search", all: "All", active: "Active",
     suspended: "Suspended", verified: "Verified", unverified: "Unverified", credits: "Credits",
@@ -228,6 +234,19 @@ const bytes = (value, locale) => {
 };
 const allowed = (session, permission) => session?.permissions?.includes(permission);
 
+const statusZh = {
+  open: "待处理", acknowledged: "已确认", resolved: "已解决", warning: "警告", critical: "严重",
+  healthy: "正常", stale: "上报延迟", not_reporting: "未上报", failed: "失败", queued: "排队中",
+  cancelled: "已取消", success: "成功", denied: "已拒绝", completed: "已完成", quarantined: "已隔离",
+  retrying: "重试中", running: "运行中", waiting_for_runtime: "等待运行", processing: "处理中",
+  approved: "已通过", rejected: "已拒绝", pending: "待处理", posted: "已入账", paid: "已支付",
+  refunded: "已退款", expired: "已过期", active: "生效中", inactive: "未启用", draft: "草稿", closed: "已关闭",
+};
+function statusLabel(value, locale) {
+  if (!value) return "—";
+  return locale === "en" ? value.replaceAll("_", " ") : statusZh[value] || value;
+}
+
 function Login({ locale, onAuthenticated, message, setMessage }) {
   const t = copy[locale];
   const [method, setMethod] = useState("email");
@@ -259,20 +278,20 @@ function Login({ locale, onAuthenticated, message, setMessage }) {
     } catch { setMessage(t.loginFailed); }
     finally { setBusy(false); }
   };
-  return <main className="admin-login-page"><section className="admin-login-card">
-    <span className="admin-mark"><ShieldCheck size={30} weight="fill" /></span>
-    <small>OneShowTools Platform</small><h1>{t.signIn}</h1><p>{t.signInBody}</p>
+  return <main className="admin-login-page" lang={locale === "en" ? "en" : "zh-Hans"}><section className="admin-login-card">
+    <AdminBrand />
+    <h1>{t.signIn}</h1><p>{t.signInBody}</p>
     <div className="admin-login-methods"><button type="button" className={method === "email" ? "active" : ""} onClick={() => { setMethod("email"); setMessage(""); }}>{t.emailLogin}</button><button type="button" className={method === "sms" ? "active" : ""} onClick={() => { setMethod("sms"); setMessage(""); }}>{t.smsLogin}</button></div>
     <form onSubmit={submit}>{method === "email" ? <><label>{t.email}<input type="email" autoComplete="username" required value={login.email} onChange={(event) => setLogin({ ...login, email: event.target.value })} /></label>
       <label>{t.password}<input type="password" autoComplete="current-password" required value={login.password} onChange={(event) => setLogin({ ...login, password: event.target.value })} /></label></> : <><label>{t.phone}<div className="admin-phone-input"><span>+86</span><input inputMode="numeric" autoComplete="tel" required maxLength={11} placeholder="138 0000 0000" value={sms.phone} onChange={(event) => setSms({ ...sms, phone: event.target.value.replace(/\D/g, "").slice(0, 11) })} /></div></label>
       <label>{t.smsCode}<div className="admin-sms-code-input"><input inputMode="numeric" autoComplete="one-time-code" required maxLength={6} value={sms.code} onChange={(event) => setSms({ ...sms, code: event.target.value.replace(/\D/g, "").slice(0, 6) })} /><button type="button" disabled={busy || countdown > 0 || sms.phone.length !== 11} onClick={sendSms}>{countdown > 0 ? `${countdown}${t.resendSmsIn}` : t.sendSmsCode}</button></div></label></>}
       {message && <div className="admin-alert"><Warning size={18} />{message}</div>}
       <button disabled={busy || (method === "sms" && (!smsSent || sms.code.length !== 6))}>{busy ? <SpinnerGap className="spin" size={20} /> : <LockKey size={19} />}{t.secureLogin}</button>
-    </form><a href="/">{t.back}</a>
+    </form><a href={publicHome()}>{t.back}</a>
   </section></main>;
 }
 
-function MfaGate({ locale, session, onReady, onLogout }) {
+function MfaGate({ locale, session, onReady, onLogout, logoutError }) {
   const t = copy[locale];
   const [enrollment, setEnrollment] = useState(null);
   const [code, setCode] = useState("");
@@ -296,15 +315,15 @@ function MfaGate({ locale, session, onReady, onLogout }) {
     try { await api("/api/admin/v1/mfa/verify", json("POST", { code })); await onReady(); }
     catch (error) { setMessage(error.code); } finally { setBusy(false); }
   };
-  if (recoveryCodes.length) return <main className="admin-login-page"><section className="admin-login-card admin-mfa-card">
-    <span className="admin-mark"><Key size={28} weight="fill" /></span><small>SECURITY RECOVERY</small>
+  if (recoveryCodes.length) return <main className="admin-login-page" lang={locale === "en" ? "en" : "zh-Hans"}><section className="admin-login-card admin-mfa-card">
+    <AdminBrand />
     <h1>{t.recovery}</h1><p>{t.recoveryBody}</p><div className="admin-recovery-grid">
       {recoveryCodes.map((item) => <code key={item}>{item}</code>)}
     </div><button className="admin-primary-wide" onClick={onReady}><Check size={18} />{t.saved}</button>
   </section></main>;
   const needsEnrollment = !session.mfa.enrolled;
-  return <main className="admin-login-page"><section className="admin-login-card admin-mfa-card">
-    <span className="admin-mark"><ShieldCheck size={30} weight="fill" /></span><small>SECURITY CHECK</small>
+  return <main className="admin-login-page" lang={locale === "en" ? "en" : "zh-Hans"}><section className="admin-login-card admin-mfa-card">
+    <AdminBrand />
     <h1>{t.mfaTitle}</h1><p>{t.mfaBody}</p>
     {needsEnrollment && !enrollment && <button className="admin-primary-wide" disabled={busy} onClick={start}>
       {busy ? <SpinnerGap className="spin" size={18} /> : <Key size={18} />}{t.mfaEnroll}</button>}
@@ -314,6 +333,7 @@ function MfaGate({ locale, session, onReady, onLogout }) {
     {!needsEnrollment && <form onSubmit={verify}><label>{t.mfaCode}<input autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength="6" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} /></label>
       <button disabled={busy}>{busy ? <SpinnerGap className="spin" size={18} /> : <ShieldCheck size={18} />}{t.verifyMfa}</button></form>}
     {message && <div className="admin-alert"><Warning size={18} />{message}</div>}
+    {logoutError && <div className="admin-alert" role="alert">{logoutError}</div>}
     <button className="admin-text-button" onClick={onLogout}>{t.logout}</button>
   </section></main>;
 }
@@ -323,64 +343,8 @@ function Metric({ icon: Icon, label, value, tone = "blue", sub }) {
     <div><small>{label}</small><strong>{value}</strong>{sub && <em>{sub}</em>}</div></article>;
 }
 
-function Overview({ data, locale }) {
-  const t = copy[locale];
-  const m = data?.metrics || {};
-  return <div className="admin-page-stack">
-    <section className="admin-v2-metrics">
-      <Metric icon={Users} label={t.totalUsers} value={number(m.users, locale)} sub={`+${number(m.newUsers, locale)} / ${data?.windowDays || 30}d`} />
-      <Metric icon={CheckCircle} label={t.verifiedUsers} value={number(m.verifiedUsers, locale)} tone="green" />
-      <Metric icon={Pulse} label={t.activeUsers} value={number(m.activeUsers, locale)} tone="purple" />
-      <Metric icon={ListChecks} label={t.tasks} value={number(m.tasks, locale)} sub={`${number(m.failedTasks, locale)} ${t.failedTasks}`} tone="orange" />
-      <Metric icon={Coins} label={t.creditLiability} value={number(m.creditLiability, locale)} tone="gold" />
-      <Metric icon={CreditCard} label={t.subscriptions} value={number(m.subscriptions, locale)} />
-      <Metric icon={Bell} label={t.openAlerts} value={number(m.openAlerts, locale)} tone={m.openAlerts ? "red" : "green"} />
-      <Metric icon={File} label={t.storage} value={bytes(m.storageBytes, locale)} tone="purple" />
-    </section>
-    <section className="admin-v2-grid two">
-      <article className="admin-v2-panel"><header><div><small>OPERATIONS</small><h2>{t.operations}</h2></div><Gauge size={22} /></header>
-        <div className="admin-health-list">
-          <Health label={t.queuedJobs} value={m.queuedJobs} ok={!m.queuedJobs} />
-          <Health label={t.failedTasks} value={m.failedTasks} ok={!m.failedTasks} />
-          <Health label="Email failures" value={m.emailFailures} ok={!m.emailFailures} />
-          <Health label={t.openAlerts} value={m.openAlerts} ok={!m.openAlerts} />
-        </div></article>
-      <article className="admin-v2-panel"><header><div><small>COMMERCIAL</small><h2>{t.commerce}</h2></div><Bank size={22} /></header>
-        <div className="admin-health-list">
-          <Health label={t.orders} value={m.orders} ok />
-          <Health label={t.paymentVolume} value={`${number(m.paymentVolumeMinor / 100, locale)} USD`} ok />
-          <Health label={t.subscriptions} value={m.subscriptions} ok />
-          <Health label={t.creditLiability} value={number(m.creditLiability, locale)} ok />
-        </div></article>
-    </section>
-  </div>;
-}
 function Health({ label, value, ok }) {
   return <div className="admin-health-row"><span className={ok ? "ok" : "warn"}>{ok ? <Check size={13} /> : <Warning size={13} />}</span><strong>{label}</strong><b>{value}</b></div>;
-}
-
-function CommandCenter({ data, locale }) {
-  const t = copy[locale];
-  if (!data) return null;
-  return <div className="admin-page-stack">
-    <div className={`admin-data-freshness ${data.meta.monitoringStatus}`}>
-      <Pulse size={18} /><strong>{t.monitoring}: {data.meta.monitoringStatus}</strong>
-      <span>{data.meta.window} · {data.meta.timezone} · {date(data.meta.generatedAt, locale)}</span>
-    </div>
-    <Overview data={data} locale={locale} />
-    <section className="admin-v2-grid two">
-      <article className="admin-v2-panel"><header><div><small>TOOL RELIABILITY</small><h2>{t.analytics}</h2></div><ChartLineUp size={22} /></header>
-        <div className="admin-health-list">
-          <Health label={t.executions} value={number(data.toolUsage.executions, locale)} ok />
-          <Health label={t.success} value={number(data.toolUsage.completed, locale)} ok />
-          <Health label={t.failedTasks} value={number(data.toolUsage.failed, locale)} ok={!data.toolUsage.failed} />
-        </div></article>
-      <article className="admin-v2-panel"><header><div><small>CRITICAL ATTENTION</small><h2>{t.alerts}</h2></div><Bell size={22} /></header>
-        <div className="admin-health-list">{data.criticalAlerts.length ? data.criticalAlerts.map((alert) =>
-          <Health key={alert.id} label={alert.title} value={alert.severity} ok={false} />
-        ) : <Health label={t.openAlerts} value="0" ok />}</div></article>
-    </section>
-  </div>;
 }
 
 function CreditLedgerView({ data, locale, onPage }) {
@@ -391,7 +355,7 @@ function CreditLedgerView({ data, locale, onPage }) {
       <Metric icon={ChartLineUp} label={t.grants} value={number(data?.totals?.grants, locale)} tone="green" />
       <Metric icon={Receipt} label={t.consumed} value={number(data?.totals?.consumed, locale)} tone="orange" />
     </section>
-    <section className="admin-v2-panel admin-table-panel"><header><div><small>IMMUTABLE LEDGER</small><h2>{t.ledgerEntries}</h2></div><BookOpenText size={22} /></header>
+    <section className="admin-v2-panel admin-table-panel"><header><div><h2>{t.ledgerEntries}</h2></div><BookOpenText size={22} /></header>
       <div className="admin-v2-table-wrap"><table><thead><tr><th>{t.account}</th><th>{t.reasonCode}</th><th>{t.amount}</th><th>{t.balance}</th><th>{t.actor}</th><th>{t.time}</th></tr></thead>
         <tbody>{data?.entries?.map((entry) => <tr key={entry.id}><td><strong>{entry.email}</strong><small>{entry.referenceType} / {entry.referenceId}</small></td>
           <td>{entry.reasonCode || entry.type}<small>{entry.operatorNote || (locale === "en" ? entry.descriptionEn : entry.descriptionZh)}</small></td>
@@ -401,9 +365,9 @@ function CreditLedgerView({ data, locale, onPage }) {
         {!data?.entries?.length && <tr><td colSpan="6" className="admin-empty">{t.noData}</td></tr>}</tbody></table></div>
       <Pager data={data} onPage={onPage} locale={locale} />
     </section>
-    <section className="admin-v2-panel"><header><div><small>INVARIANTS</small><h2>{t.invariants}</h2></div><ShieldCheck size={22} /></header>
-      <div className="admin-health-list"><Health label="Duplicate references" value={data?.invariants?.duplicateReferences || 0} ok={!data?.invariants?.duplicateReferences} />
-        <Health label="Negative balances" value={data?.invariants?.negativeBalances || 0} ok={!data?.invariants?.negativeBalances} /></div></section>
+    <section className="admin-v2-panel"><header><div><h2>{t.invariants}</h2></div><ShieldCheck size={22} /></header>
+      <div className="admin-health-list"><Health label={locale === "en" ? "Duplicate references" : "重复记账引用"} value={data?.invariants?.duplicateReferences || 0} ok={!data?.invariants?.duplicateReferences} />
+        <Health label={locale === "en" ? "Negative balances" : "负余额账户"} value={data?.invariants?.negativeBalances || 0} ok={!data?.invariants?.negativeBalances} /></div></section>
   </div>;
 }
 
@@ -412,17 +376,17 @@ function FinanceView({ data, locale }) {
   return <div className="admin-page-stack">
     <div className="admin-data-freshness healthy"><Bank size={18} /><strong>{t.financeNotice}</strong><span>{data?.currency || "USD"}</span></div>
     <section className="admin-v2-grid two">
-      <article className="admin-v2-panel admin-table-panel"><header><div><small>CHART OF ACCOUNTS</small><h2>{t.accounts}</h2></div><BookOpenText size={22} /></header>
-        <div className="admin-v2-table-wrap"><table><thead><tr><th>Code</th><th>{t.account}</th><th>Type</th></tr></thead><tbody>{data?.accounts?.map((account) =>
+      <article className="admin-v2-panel admin-table-panel"><header><div><h2>{t.accounts}</h2></div><BookOpenText size={22} /></header>
+        <div className="admin-v2-table-wrap"><table><thead><tr><th>{locale === "en" ? "Code" : "科目编码"}</th><th>{t.account}</th><th>{locale === "en" ? "Type" : "类别"}</th></tr></thead><tbody>{data?.accounts?.map((account) =>
           <tr key={account.id}><td><code>{account.code}</code></td><td>{locale === "en" ? account.nameEn : account.nameZh}</td><td>{account.accountType}</td></tr>)}</tbody></table></div></article>
-      <article className="admin-v2-panel"><header><div><small>RECONCILIATION</small><h2>{t.reconciliation}</h2></div><ListChecks size={22} /></header>
+      <article className="admin-v2-panel"><header><div><h2>{t.reconciliation}</h2></div><ListChecks size={22} /></header>
         <div className="admin-health-list"><Health label={t.journals} value={data?.journals?.length || 0} ok />
           <Health label={t.periods} value={data?.periods?.length || 0} ok />
           <Health label={t.exceptions} value={data?.exceptions?.filter((item) => item.status === "open").length || 0} ok={!data?.exceptions?.some((item) => item.status === "open")} /></div></article>
     </section>
-    <section className="admin-v2-panel admin-table-panel"><header><div><small>BALANCED POSTINGS</small><h2>{t.journals}</h2></div><Receipt size={22} /></header>
-      <div className="admin-v2-table-wrap"><table><thead><tr><th>No.</th><th>{t.status}</th><th>{t.detailsJson}</th><th>Debit</th><th>Credit</th><th>{t.time}</th></tr></thead><tbody>
-        {data?.journals?.map((journal) => <tr key={journal.id}><td><code>{journal.entryNumber}</code></td><td><span className={`admin-badge ${journal.status}`}>{journal.status}</span></td><td>{journal.description}</td><td>{number(journal.debitMinor / 100, locale)} {journal.currency}</td><td>{number(journal.creditMinor / 100, locale)} {journal.currency}</td><td>{date(journal.postedAt || journal.createdAt, locale)}</td></tr>)}
+    <section className="admin-v2-panel admin-table-panel"><header><div><h2>{t.journals}</h2></div><Receipt size={22} /></header>
+      <div className="admin-v2-table-wrap"><table><thead><tr><th>No.</th><th>{t.status}</th><th>{t.detailsJson}</th><th>{locale === "en" ? "Debit" : "借方"}</th><th>{locale === "en" ? "Credit" : "贷方"}</th><th>{t.time}</th></tr></thead><tbody>
+        {data?.journals?.map((journal) => <tr key={journal.id}><td><code>{journal.entryNumber}</code></td><td><span className={`admin-badge ${journal.status}`}>{statusLabel(journal.status, locale)}</span></td><td>{journal.description}</td><td>{number(journal.debitMinor / 100, locale)} {journal.currency}</td><td>{number(journal.creditMinor / 100, locale)} {journal.currency}</td><td>{date(journal.postedAt || journal.createdAt, locale)}</td></tr>)}
         {!data?.journals?.length && <tr><td colSpan="6" className="admin-empty">{t.noData}</td></tr>}</tbody></table></div></section>
   </div>;
 }
@@ -430,16 +394,15 @@ function FinanceView({ data, locale }) {
 function ToolAnalyticsView({ data, locale }) {
   const t = copy[locale];
   return <section className="admin-v2-panel admin-table-panel">
-    <div className="admin-data-freshness healthy"><ChartLineUp size={18} /><strong>{data?.meta?.definition}</strong><span>{data?.meta?.windowDays || 30}d · {data?.meta?.timezone}</span></div>
-    <div className="admin-v2-table-wrap"><table><thead><tr><th>{t.tools}</th><th>{t.reporting}</th><th>{t.executions}</th><th>{t.uniqueUsers}</th><th>{t.successRate}</th><th>{t.credits}</th><th>{t.lastSeen}</th></tr></thead><tbody>
-      {data?.tools?.map((tool) => <tr key={tool.id}><td><strong>{locale === "en" ? tool.nameEn : tool.nameZh}</strong><small>{tool.runtimeKind}</small></td>
+    <div className="admin-v2-table-wrap"><table className="ac-numeric"><thead><tr><th>{t.tools}</th><th>{t.reporting}</th><th>{t.executions}</th><th>{t.uniqueUsers}</th><th>{t.successRate}</th><th>{t.credits}</th><th>{t.lastSeen}</th></tr></thead><tbody>
+      {data?.tools?.map((tool) => <tr key={tool.id}><td><div className="ac-tool-name"><ProductToolIcon tool={tool} size={18} /><div><strong>{locale === "en" ? tool.nameEn : tool.nameZh}</strong><small>{tool.slug}</small></div></div></td>
         <td><span className={`admin-badge ${tool.reportingStatus}`}>{tool.reportingStatus === "not_reporting" ? t.notReporting : tool.reportingStatus === "stale" ? t.stale : t.healthy}</span></td>
         <td>{number(tool.executions, locale)}</td><td>{number(tool.uniqueUsers, locale)}</td><td>{tool.successRate == null ? "—" : `${(tool.successRate * 100).toFixed(1)}%`}</td>
         <td>{number(tool.creditsConsumed, locale)}</td><td>{date(tool.lastEventAt, locale)}</td></tr>)}</tbody></table></div>
   </section>;
 }
 
-function MarketIntelligenceView({ data, locale, onRun, onSelectDate, onAsk, running, chatRunning }) {
+function MarketIntelligenceView({ data, locale, canManage, onRun, onSelectDate, onAsk, running, chatRunning }) {
   const t = copy[locale];
   const [question, setQuestion] = useState("");
   const report = data?.report;
@@ -453,10 +416,10 @@ function MarketIntelligenceView({ data, locale, onRun, onSelectDate, onAsk, runn
   return <div className="admin-page-stack market-intelligence-page">
     <section className="market-agent-hero">
       <div className="market-agent-icon"><Binoculars size={26} weight="fill" /></div>
-      <div><small>CODEX · DAILY MARKET WATCH</small><h2>{t.intelligenceAgent}</h2><p>{t.intelligenceBrief}</p>
+      <div><h2>{t.intelligenceAgent}</h2><p>{t.intelligenceBrief}</p>
         <div className="market-agent-meta"><span><span className={`admin-metric-state ${agentReady ? "healthy" : "critical"}`} />{agentReady ? t.healthy : t.notReporting}</span><span>{report?.model || data?.agent?.model || "kimi/kimi-k3"}</span><span>{data?.agent?.schedule || "08:00"} · {data?.agent?.timezone || "Asia/Shanghai"}</span></div>
       </div>
-      <button className="admin-primary market-agent-run" disabled={running || !agentReady} onClick={onRun}>{running ? <SpinnerGap className="spin" size={17} /> : <Lightning size={17} weight="fill" />}{t.runIntelligence}</button>
+      {canManage && <button className="admin-primary market-agent-run" disabled={running || !agentReady} onClick={onRun}>{running ? <SpinnerGap className="spin" size={17} /> : <Lightning size={17} weight="fill" />}{t.runIntelligence}</button>}
     </section>
 
     <section className="admin-v2-metrics admin-v2-metrics-three">
@@ -466,21 +429,21 @@ function MarketIntelligenceView({ data, locale, onRun, onSelectDate, onAsk, runn
     </section>
 
     <section className="market-intelligence-grid">
-      <article className="admin-v2-panel market-source-panel"><header><div><small>LIVE SOURCE HEALTH</small><h2>{t.sourceNetwork}</h2></div><Globe size={22} /></header>
+      <article className="admin-v2-panel market-source-panel"><header><div><h2>{t.sourceNetwork}</h2></div><Globe size={22} /></header>
         <div className="market-source-grid">{sourceHealth.map((source) => <div className={`market-source-card ${source.status}`} key={source.key}>
           <span className={`admin-metric-state ${source.status === "healthy" || source.status === "ready" ? "healthy" : source.status === "failed" ? "critical" : "warning"}`} />
           <div><strong>{source.label}</strong><small>{source.status === "configuration_required" ? t.needsConfig : source.status === "ready" ? t.sourceReady : source.status.replaceAll("_", " ")}</small></div>
           <em>{number(source.itemCount || 0, locale)} {t.sourceItems}</em>
         </div>)}</div>
       </article>
-      <article className="admin-v2-panel market-coverage-panel"><header><div><small>13-CATEGORY MATRIX</small><h2>{t.categoryCoverage}</h2></div><Storefront size={22} /></header>
+      <article className="admin-v2-panel market-coverage-panel"><header><div><h2>{t.categoryCoverage}</h2></div><Storefront size={22} /></header>
         <div className="market-coverage-list">{(report?.categoryCoverage || []).map((item) => <div key={item.category}><span><strong>{item.category}</strong><small>{number(item.count, locale)}</small></span><i><b style={{ width: `${Math.min(100, Number(item.count || 0) * 10)}%` }} /></i></div>)}
           {!report?.categoryCoverage?.length && <div className="admin-empty">{t.noData}</div>}
         </div>
       </article>
     </section>
 
-    <section className="admin-v2-panel market-first-party-panel"><header><div><small>FIRST-PARTY DEMAND</small><h2>{t.internalSignals}</h2></div><ChartLineUp size={22} /></header>
+    <section className="admin-v2-panel market-first-party-panel"><header><div><h2>{t.internalSignals}</h2></div><ChartLineUp size={22} /></header>
       <div><Metric icon={MagnifyingGlass} label={t.unserved} value={number(unservedSearches, locale)} tone="orange" />
         <Metric icon={ArrowClockwise} label={t.repeatUsers} value={number(repeatUsers, locale)} tone="blue" />
         <Metric icon={Users} label={t.subscribers} value={number(commercial.subscribers, locale)} tone="green" />
@@ -488,7 +451,7 @@ function MarketIntelligenceView({ data, locale, onRun, onSelectDate, onAsk, runn
     </section>
 
     <section className="admin-v2-grid market-report-layout">
-      <article className="admin-v2-panel market-report-main"><header><div><small>DAILY BRIEF</small><h2>{t.latestReport}{report?.reportDate ? ` · ${report.reportDate}` : ""}</h2></div><ChartLineUp size={22} /></header>
+      <article className="admin-v2-panel market-report-main"><header><div><h2>{t.latestReport}{report?.reportDate ? ` · ${report.reportDate}` : ""}</h2></div><ChartLineUp size={22} /></header>
         {!report && <div className="market-report-empty"><Binoculars size={30} /><strong>{t.noData}</strong><p>{t.intelligenceBrief}</p></div>}
         {report && <><div className="market-report-summary"><p>{report.summaryZh}</p>{report.errorCode && <span className="admin-badge failed">{report.errorCode}</span>}</div>
           <div className="market-opportunity-list">{report.opportunities?.map((item, index) => <article className="market-opportunity" key={`${item.titleEn}-${index}`}>
@@ -501,16 +464,16 @@ function MarketIntelligenceView({ data, locale, onRun, onSelectDate, onAsk, runn
             <div className="market-evidence"><small>{t.evidence}</small>{item.evidenceIds?.map((id) => { const source = sourceById.get(id); return source ? <a key={id} href={source.url} target="_blank" rel="noreferrer"><LinkSimple size={13} />{source.source} · {source.title}</a> : null; })}</div>
           </article>)}</div></>}
       </article>
-      <aside className="market-report-rail"><article className="admin-v2-panel market-intelligence-chat"><header><div><small>ASK CODEX</small><h2>{t.intelligenceChat}</h2></div><ChatCircleDots size={22} /></header>
+      <aside className="market-report-rail"><article className="admin-v2-panel market-intelligence-chat"><header><div><h2>{t.intelligenceChat}</h2></div><ChatCircleDots size={22} /></header>
         <p className="market-chat-hint">{t.chatHint}</p>
         <div className="market-chat-messages">{data?.conversation?.messages?.map((message) => <div className={`market-chat-message ${message.role}`} key={message.id}>
           <small>{message.role === "assistant" ? "市场情报" : "我"}</small><p>{message.content}</p>
           {message.evidenceIds?.length > 0 && <div className="market-chat-citations"><span>{t.citedEvidence}</span>{message.evidenceIds.map((id) => { const source = sourceById.get(id); return source ? <a key={id} href={source.url} target="_blank" rel="noreferrer">{id}</a> : null; })}</div>}
-          {message.role === "assistant" && message.suggestedQuestions?.length > 0 && <div className="market-chat-suggestions"><span>{t.suggestedQuestion}</span>{message.suggestedQuestions.map((item) => <button key={item} onClick={() => setQuestion(item)}>{item}</button>)}</div>}
+          {canManage && message.role === "assistant" && message.suggestedQuestions?.length > 0 && <div className="market-chat-suggestions"><span>{t.suggestedQuestion}</span>{message.suggestedQuestions.map((item) => <button key={item} onClick={() => setQuestion(item)}>{item}</button>)}</div>}
         </div>)}{!data?.conversation?.messages?.length && <div className="market-chat-empty"><ChatCircleDots size={23} /><span>{report?.status === "completed" ? t.chatHint : t.chatNeedsReport}</span></div>}</div>
-        <form className="market-chat-form" onSubmit={async (event) => { event.preventDefault(); if (!question.trim() || chatRunning || report?.status !== "completed") return; const sent = await onAsk(report.id, question.trim()); if (sent) setQuestion(""); }}><textarea rows="3" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={t.chatPlaceholder} disabled={report?.status !== "completed" || chatRunning} /><button disabled={!question.trim() || report?.status !== "completed" || chatRunning}>{chatRunning ? <SpinnerGap className="spin" size={16} /> : <PaperPlaneTilt size={16} weight="fill" />}{t.sendQuestion}</button></form>
-      </article><article className="admin-v2-panel market-report-history"><header><div><small>ARCHIVE</small><h2>{t.reportHistory}</h2></div><BookOpenText size={22} /></header>
-        <div className="admin-list">{data?.history?.map((item) => <button key={item.reportDate} className={item.reportDate === report?.reportDate ? "active" : ""} onClick={() => onSelectDate(item.reportDate)}><span><strong>{item.reportDate}</strong><small>{item.sourceCount} {t.evidence} · {item.opportunityCount} {t.opportunity}</small></span><em className={`admin-badge ${item.status}`}>{item.status}</em></button>)}{!data?.history?.length && <div className="admin-empty">{t.noData}</div>}</div>
+        {canManage && <form className="market-chat-form" onSubmit={async (event) => { event.preventDefault(); if (!question.trim() || chatRunning || report?.status !== "completed") return; const sent = await onAsk(report.id, question.trim()); if (sent) setQuestion(""); }}><textarea rows="3" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={t.chatPlaceholder} disabled={report?.status !== "completed" || chatRunning} /><button disabled={!question.trim() || report?.status !== "completed" || chatRunning}>{chatRunning ? <SpinnerGap className="spin" size={16} /> : <PaperPlaneTilt size={16} weight="fill" />}{t.sendQuestion}</button></form>}
+      </article><article className="admin-v2-panel market-report-history"><header><div><h2>{t.reportHistory}</h2></div><BookOpenText size={22} /></header>
+        <div className="admin-list">{data?.history?.map((item) => <button key={item.reportDate} className={item.reportDate === report?.reportDate ? "active" : ""} onClick={() => onSelectDate(item.reportDate)}><span><strong>{item.reportDate}</strong><small>{item.sourceCount} {t.evidence} · {item.opportunityCount} {t.opportunity}</small></span><em className={`admin-badge ${item.status}`}>{statusLabel(item.status, locale)}</em></button>)}{!data?.history?.length && <div className="admin-empty">{t.noData}</div>}</div>
       </article>
       </aside>
     </section>
@@ -558,7 +521,7 @@ function ObjectStorageView({ configuration, locale, canManage, onTest, onSave })
         {canManage && <div className="platform-model-actions"><button type="button" onClick={test} disabled={testing}>{testing ? <SpinnerGap className="spin" size={16} /> : <Pulse size={16} />}{t.storageTest}</button><button className="admin-primary" disabled={saving}>{saving ? <SpinnerGap className="spin" size={16} /> : <LockKey size={16} />}{t.storageSave}</button></div>}
       </form>
     </article>
-    <aside className="admin-v2-panel platform-storage-card"><header><div><small>PRIVATE OBJECT STORAGE</small><h2>{t.storageBackend}</h2></div><HardDrives size={22} /></header><div className="platform-storage-status"><span className={`admin-metric-state ${configuration?.enabled ? "healthy" : "warning"}`} /><strong>{configuration?.provider?.toUpperCase() || "LOCAL"}</strong></div><DetailRow label={t.storageBucket} value={configuration?.bucket} /><DetailRow label={t.storageRegion} value={configuration?.region} /><DetailRow label={t.storagePrefix} value={configuration?.prefix} /><DetailRow label={locale === "en" ? "Credential" : "密钥标识"} value={configuration?.accessKeyIdHint} /><p>{t.storageHint}</p><p>{locale === "en" ? "The connection check only creates and removes one isolated test object. Existing bucket objects are never listed or changed." : "连接测试只会创建并清理一个隔离的测试对象，不会列举或改动 Bucket 中已有的内容。"}</p></aside>
+    <aside className="admin-v2-panel platform-storage-card"><header><div><h2>{t.storageBackend}</h2></div><HardDrives size={22} /></header><div className="platform-storage-status"><span className={`admin-metric-state ${configuration?.enabled ? "healthy" : "warning"}`} /><strong>{configuration?.provider?.toUpperCase() || "LOCAL"}</strong></div><DetailRow label={t.storageBucket} value={configuration?.bucket} /><DetailRow label={t.storageRegion} value={configuration?.region} /><DetailRow label={t.storagePrefix} value={configuration?.prefix} /><DetailRow label={locale === "en" ? "Credential" : "密钥标识"} value={configuration?.accessKeyIdHint} /><p>{t.storageHint}</p><p>{locale === "en" ? "The connection check only creates and removes one isolated test object. Existing bucket objects are never listed or changed." : "连接测试只会创建并清理一个隔离的测试对象，不会列举或改动 Bucket 中已有的内容。"}</p></aside>
   </section>;
 }
 
@@ -655,7 +618,7 @@ function PlatformModelsView({ data, locale, canManage, canManageStorage, onTest,
   };
   const purposes = ["managed_runtime", "market_intelligence", "oneshow_home_chat", "food_nutrition", "model_studio_workspace", "stock_market_data", "music_generation", "singing_cover", "image_generation", "image_editing", "image_text_ocr", "image_upscaling", "storage_management"];
   return <div className="admin-page-stack platform-model-page">
-    <section className="admin-v2-panel platform-model-intro"><header><div><small>SERVER-SIDE AI ROUTING</small><h2>{t.platformModels}</h2></div><Gear size={23} /></header><p>{t.platformModelsHint}</p></section>
+    <section className="admin-v2-panel platform-model-intro"><header><div><h2>{t.platformModels}</h2></div><Gear size={23} /></header><p>{t.platformModelsHint}</p></section>
     <nav className="admin-v2-panel admin-section-tabs platform-model-purpose-tabs">{purposes.map((item) => <button key={item} className={purpose === item ? "active" : ""} onClick={() => setPurpose(item)}>{t[item]}</button>)}</nav>
     {purpose === "stock_market_data"
       ? <StockMarketProviderView configuration={data?.stockMarket} locale={locale} canManage={canManage} onTest={onStockMarketTest} onSave={onStockMarketSave} />
@@ -686,7 +649,7 @@ function PlatformModelsView({ data, locale, canManage, canManageStorage, onTest,
           {canManage && <div className="platform-model-actions"><button type="button" onClick={test} disabled={testing}>{testing ? <SpinnerGap className="spin" size={16} /> : <Pulse size={16} />}{t.testModel}</button><button className="admin-primary" disabled={saving}>{saving ? <SpinnerGap className="spin" size={16} /> : <LockKey size={16} />}{t.saveModel}</button></div>}
         </form>
       </article>
-      <aside className="admin-v2-panel platform-storage-card"><header><div><small>PRIVATE OBJECT STORAGE</small><h2>{t.storageBackend}</h2></div><HardDrives size={22} /></header><div className="platform-storage-status"><span className={`admin-metric-state ${data?.storage?.configured ? "healthy" : "warning"}`} /><strong>{data?.storage?.provider?.toUpperCase() || "LOCAL"}</strong></div><DetailRow label={t.storageBucket} value={data?.storage?.bucket} /><DetailRow label={t.storageRegion} value={data?.storage?.region} /><DetailRow label={t.storagePrefix} value={data?.storage?.prefix} /><p>{locale === "en" ? "Objects use private ACL, random IDs, and an isolated prefix. Existing bucket objects are never listed or modified." : "对象使用私有权限、随机 ID 和独立前缀；系统不会列举或修改 Bucket 中的既有文件。"}</p></aside>
+      <aside className="admin-v2-panel platform-storage-card"><header><div><h2>{t.storageBackend}</h2></div><HardDrives size={22} /></header><div className="platform-storage-status"><span className={`admin-metric-state ${data?.storage?.configured ? "healthy" : "warning"}`} /><strong>{data?.storage?.provider?.toUpperCase() || "LOCAL"}</strong></div><DetailRow label={t.storageBucket} value={data?.storage?.bucket} /><DetailRow label={t.storageRegion} value={data?.storage?.region} /><DetailRow label={t.storagePrefix} value={data?.storage?.prefix} /><p>{locale === "en" ? "Objects use private ACL, random IDs, and an isolated prefix. Existing bucket objects are never listed or modified." : "对象使用私有权限、随机 ID 和独立前缀；系统不会列举或修改 Bucket 中的既有文件。"}</p></aside>
     </section>}
   </div>;
 }
@@ -794,7 +757,7 @@ function MusicProviderView({ data, locale, canManage, onTest, onSave, embedded =
     </article><aside className="admin-v2-panel platform-model-guidance"><MusicNotes size={25} /><h3>OneShowMusic</h3><p>{locale === "en" ? "Customer requests are queued, billed through the credit ledger, and copied to private object storage before temporary provider URLs expire." : "用户请求将进入任务队列，通过积分账本计费，并在供应商临时地址失效前转存到私有 OSS。"}</p><ul><li>{locale === "en" ? "API keys never reach the client" : "API Key 不会下发到前端"}</li><li>{locale === "en" ? "Failed jobs refund credits automatically" : "失败任务自动退还积分"}</li><li>{locale === "en" ? "Provider identity is hidden from users" : "用户端统一显示 OneShowMusic"}</li></ul></aside></>;
   if (embedded) return editor;
   return <div className="admin-page-stack platform-model-page">
-    <section className="admin-v2-panel platform-model-intro"><header><div><small>SERVER-SIDE MUSIC GENERATION</small><h2>{t.musicProviderTitle}</h2></div><MusicNotes size={24} /></header><p>{t.musicProviderHint}</p></section>
+    <section className="admin-v2-panel platform-model-intro"><header><div><h2>{t.musicProviderTitle}</h2></div><MusicNotes size={24} /></header><p>{t.musicProviderHint}</p></section>
     <section className="platform-model-layout">{editor}</section>
   </div>;
 }
@@ -849,7 +812,7 @@ function SeoSourcesView({ data, locale, canManage, onTest, onSave }) {
   const balance = testResult?.balance ?? configuration?.balance;
   const currency = testResult?.currency || configuration?.currency || "USD";
   return <div className="admin-page-stack seo-source-page">
-    <section className="admin-v2-panel platform-model-intro"><header><div><small>COMMERCIAL SEO DATA</small><h2>{t.seoSourceTitle}</h2></div><LinkSimple size={23} /></header><p>{t.seoSourceHint}</p></section>
+    <section className="admin-v2-panel platform-model-intro"><header><div><h2>{t.seoSourceTitle}</h2></div><LinkSimple size={23} /></header><p>{t.seoSourceHint}</p></section>
     <section className="seo-source-layout">
       <article className="admin-v2-panel seo-source-editor">
         <div className="platform-model-current"><span className={`admin-metric-state ${configuration?.configured && configuration?.enabled ? "healthy" : "warning"}`} /><div><strong>{configuration?.configured ? configuration.loginHint : t.notReporting}</strong><small>{configuration?.configured ? `${configuration.passwordHint || "••••"} · ${configuration.lastTestStatus || t.pending}` : locale === "en" ? "No stored credential" : "尚未保存凭证"}</small></div></div>
@@ -862,7 +825,7 @@ function SeoSourcesView({ data, locale, canManage, onTest, onSave }) {
           {canManage && <div className="platform-model-actions"><button type="button" onClick={test} disabled={testing}>{testing ? <SpinnerGap className="spin" size={16} /> : <Pulse size={16} />}{t.seoConnectionTest}</button><button className="admin-primary" disabled={saving}>{saving ? <SpinnerGap className="spin" size={16} /> : <LockKey size={16} />}{t.seoConnectionSave}</button></div>}
         </form>
       </article>
-      <aside className="admin-v2-panel seo-source-summary"><header><div><small>ACCOUNT & COVERAGE</small><h2>{t.seoBalance}</h2></div><Coins size={22} /></header><strong className="seo-source-balance">{balance == null ? "—" : `${currency} ${Number(balance).toLocaleString(locale, { maximumFractionDigits: 4 })}`}</strong><DetailRow label={t.seoUnlocked} value={`${data?.capabilities?.total || 13}`} /><DetailRow label={locale === "en" ? "Keyword metrics" : "关键词指标"} value={data?.capabilities?.keywordMetrics} /><DetailRow label={locale === "en" ? "Live SERP" : "实时排名"} value={data?.capabilities?.liveSerp} /><DetailRow label={locale === "en" ? "Backlinks" : "外链分析"} value={data?.capabilities?.backlinks} /><DetailRow label={locale === "en" ? "Competitors" : "竞争分析"} value={data?.capabilities?.competitors} /><p>{t.seoIpHint}{data?.ipWhitelist?.serverIp ? ` ${data.ipWhitelist.serverIp}` : ""}</p></aside>
+      <aside className="admin-v2-panel seo-source-summary"><header><div><h2>{t.seoBalance}</h2></div><Coins size={22} /></header><strong className="seo-source-balance">{balance == null ? "—" : `${currency} ${Number(balance).toLocaleString(locale, { maximumFractionDigits: 4 })}`}</strong><DetailRow label={t.seoUnlocked} value={`${data?.capabilities?.total || 13}`} /><DetailRow label={locale === "en" ? "Keyword metrics" : "关键词指标"} value={data?.capabilities?.keywordMetrics} /><DetailRow label={locale === "en" ? "Live SERP" : "实时排名"} value={data?.capabilities?.liveSerp} /><DetailRow label={locale === "en" ? "Backlinks" : "外链分析"} value={data?.capabilities?.backlinks} /><DetailRow label={locale === "en" ? "Competitors" : "竞争分析"} value={data?.capabilities?.competitors} /><p>{t.seoIpHint}{data?.ipWhitelist?.serverIp ? ` ${data.ipWhitelist.serverIp}` : ""}</p></aside>
     </section>
   </div>;
 }
@@ -879,14 +842,14 @@ function InfrastructureView({ data, locale }) {
   const t = copy[locale];
   return <div className="admin-page-stack">
     <div className={`admin-data-freshness ${data?.heartbeat?.status || "not_reporting"}`}><Pulse size={18} />
-      <strong>{t.monitoring}: {data?.heartbeat?.status || t.notReporting}</strong><span>{date(data?.heartbeat?.collectedAt, locale)}</span></div>
+      <strong>{t.monitoring}: {statusLabel(data?.heartbeat?.status || "not_reporting", locale)}</strong><span>{date(data?.heartbeat?.collectedAt, locale)}</span></div>
     <section className="admin-health-metric-grid">{data?.metrics?.map((metric) => <article className="admin-health-metric" key={metric.name}>
       <div><span className={`admin-metric-state ${metric.status}`} /><small>{locale === "en" ? metric.labelEn : metric.labelZh}</small></div>
-      <strong>{metricDisplay(metric, locale)}</strong><footer><code>{metric.name}</code><span>{metric.status}</span></footer>
+      <strong>{metricDisplay(metric, locale)}</strong><footer><code>{metric.name}</code><span>{statusLabel(metric.status, locale)}</span></footer>
     </article>)}</section>
-    <section className="admin-v2-panel admin-table-panel"><header><div><small>ACTIVE CONDITIONS</small><h2>{t.alerts}</h2></div><Bell size={22} /></header>
+    <section className="admin-v2-panel admin-table-panel"><header><div><h2>{t.alerts}</h2></div><Bell size={22} /></header>
       <div className="admin-v2-table-wrap"><table><thead><tr><th>{t.status}</th><th>{t.metric}</th><th>{t.currentValue}</th><th>{t.time}</th></tr></thead><tbody>
-        {data?.alerts?.filter((alert) => alert.status !== "resolved").map((alert) => <tr key={alert.id}><td><span className={`admin-badge ${alert.severity}`}>{alert.severity}</span></td><td>{alert.title}</td><td>{alert.details?.value ?? "—"} {alert.details?.unit}</td><td>{date(alert.createdAt, locale)}</td></tr>)}
+        {data?.alerts?.filter((alert) => alert.status !== "resolved").map((alert) => <tr key={alert.id}><td><span className={`admin-badge ${alert.severity}`}>{statusLabel(alert.severity, locale)}</span></td><td>{alert.title}</td><td>{alert.details?.value ?? "—"} {alert.details?.unit}</td><td>{date(alert.createdAt, locale)}</td></tr>)}
         {!data?.alerts?.some((alert) => alert.status !== "resolved") && <tr><td colSpan="4" className="admin-empty">{t.noData}</td></tr>}</tbody></table></div></section>
   </div>;
 }
@@ -898,58 +861,106 @@ function Pager({ data, onPage, locale }) {
     <span>{t.page} {data.page} / {data.pages}</span><button disabled={data.page >= data.pages} onClick={() => onPage(data.page + 1)}>{t.next}</button></div>;
 }
 
-function UsersView({ data, locale, query, setQuery, status, setStatus, onSearch, onSelect, onPage }) {
+function UsersView({ data, session, locale, query, setQuery, status, setStatus, onSearch, onSelect, onPage }) {
   const t = copy[locale];
-  return <section className="admin-v2-panel admin-table-panel">
-    <div className="admin-v2-toolbar"><div className="admin-search"><MagnifyingGlass size={18} /><input placeholder={t.searchUser} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === "Enter" && onSearch()} /></div>
-      <select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{t.all}</option><option value="active">{t.active}</option><option value="suspended">{t.suspended}</option></select>
+  const billing = allowed(session, "billing.read");
+  const credits = allowed(session, "credits.read");
+  return <section className="admin-v2-panel admin-table-panel ac-users">
+    <div className="admin-v2-toolbar"><div className="admin-search"><MagnifyingGlass size={18} /><input type="search" aria-label={t.searchUser} placeholder={t.searchUser} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => event.key === "Enter" && !event.nativeEvent.isComposing && onSearch()} /></div>
+      <select aria-label={t.status} value={status} onChange={(event) => setStatus(event.target.value)}><option value="">{t.all}</option><option value="active">{t.active}</option><option value="suspended">{t.suspended}</option></select>
       <button className="admin-primary" onClick={onSearch}>{t.search}</button></div>
-    <div className="admin-v2-table-wrap"><table><thead><tr><th>{t.account}</th><th>{t.status}</th><th>{t.membershipPlan}</th><th>{t.credits}</th><th>{t.tasks}/{t.files}</th><th>{t.lastSeen}</th><th /></tr></thead>
+    <div className="admin-v2-table-wrap"><table><thead><tr><th>{t.account}</th><th>{t.status}</th>{billing && <th>{t.membershipPlan}</th>}{credits && <th>{t.credits}</th>}<th>{t.tasks}/{t.files}</th><th>{t.lastSeen}</th><th /></tr></thead>
       <tbody>{data?.users?.map((user) => <tr key={user.id}><td><div className="admin-user-cell"><span>{user.name.slice(0, 1).toUpperCase()}</span><div><strong>{user.name}</strong><small>{user.email}</small></div></div></td>
         <td><div className="admin-status-stack"><span className={`admin-badge ${user.status}`}>{user.status === "active" ? t.active : t.suspended}</span><small>{user.emailVerified ? t.verified : t.unverified}</small></div></td>
-        <td><span className={`admin-badge ${user.membershipCode === "free" ? "pending" : "active"}`}>{user.membershipCode}</span></td>
-        <td><strong>{number(user.credits, locale)}</strong></td><td>{user.tasks} / {user.files}</td><td>{date(user.lastSeenAt, locale)}</td>
+        {billing && <td><span className={`admin-badge ${user.membershipCode === "free" ? "pending" : "active"}`}>{user.membershipCode ?? "—"}</span></td>}
+        {credits && <td><strong>{Number.isFinite(user.credits) ? number(user.credits, locale) : "—"}</strong></td>}
+        <td>{user.tasks} / {user.files}</td><td>{date(user.lastSeenAt, locale)}</td>
         <td><button className="admin-link" onClick={() => onSelect(user.id)}>{t.details}</button></td></tr>)}
-      {!data?.users?.length && <tr><td colSpan="7" className="admin-empty">{t.noData}</td></tr>}</tbody></table></div>
+      {!data?.users?.length && <tr><td colSpan={5 + Number(billing) + Number(credits)} className="admin-empty">{t.noData}</td></tr>}</tbody></table></div>
     <Pager data={data} onPage={onPage} locale={locale} />
   </section>;
 }
 
-function CustomerDrawer({ detail, locale, onClose, onMutate }) {
+function CustomerDrawer({ detail, locale, session, message, toast, onClose, onMutate }) {
   const t = copy[locale];
   const [tab, setTab] = useState("account");
   const [form, setForm] = useState({ reason: "", amount: "", reasonCode: "customer_support", note: "", supportNote: "", membershipPlanId: detail.membership?.planId || "plan_free", membershipExpiry: detail.membership?.currentPeriodEnd ? new Date(detail.membership.currentPeriodEnd).toISOString().slice(0, 10) : "", membershipReason: "" });
   const user = detail.user;
+  const canManage = allowed(session, "users.manage");
+  const billing = allowed(session, "billing.read") && Boolean(detail.membership);
+  const credits = allowed(session, "credits.read") && Number.isFinite(detail.balance);
+  const tabs = ["account", "security", ...(billing ? ["billing"] : []), ...(credits ? ["credits"] : []), "activity", "support"];
+  const dialog = useRef(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
   const mutate = async (action, payload) => {
     if (!form.reason.trim() && ["status", "sessions", "message"].includes(action)) return onMutate(null, t.reasonRequired);
     await onMutate(action, payload);
   };
-  return <div className="admin-drawer-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+  return <dialog ref={dialog} aria-label={t.customer360} onCancel={onClose} className="admin-drawer-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    {toast && <div className="admin-toast" role="status"><CheckCircle size={19} />{toast}</div>}
     <aside className="admin-customer-drawer"><header><div className="admin-user-cell large"><span>{user.name.slice(0, 1).toUpperCase()}</span><div><small>{t.customer360}</small><h2>{user.name}</h2><p>{user.email}</p></div></div>
       <button className="admin-icon" onClick={onClose} aria-label={t.close}><X size={20} /></button></header>
-      <div className="admin-drawer-summary"><div><small>{t.balance}</small><strong>{number(detail.balance, locale)}</strong></div><div><small>{t.sessions}</small><strong>{detail.sessions.length}</strong></div><div><small>{t.tasks}</small><strong>{detail.tasks.length}</strong></div><div><small>{t.files}</small><strong>{detail.files.length}</strong></div></div>
-      <nav className="admin-drawer-tabs">{["account", "security", "billing", "activity", "support"].map((key) => <button className={tab === key ? "active" : ""} onClick={() => setTab(key)} key={key}>{t[key]}</button>)}</nav>
+      <div className="admin-drawer-summary">
+        {credits ? <div><small>{t.balance}</small><strong>{number(detail.balance, locale)}</strong></div>
+          : <div><small>{t.status}</small><strong>{user.status === "active" ? t.active : t.suspended}</strong></div>}
+        <div><small>{t.sessions}</small><strong>{detail.sessions.length}</strong></div><div><small>{t.tasks}</small><strong>{detail.tasks.length}</strong></div><div><small>{t.files}</small><strong>{detail.files.length}</strong></div>
+      </div>
+      <nav className="admin-drawer-tabs">{tabs.map((key) => <button className={tab === key ? "active" : ""} onClick={() => setTab(key)} key={key}>{t[key]}</button>)}</nav>
       <div className="admin-drawer-body">
-        {tab === "account" && <div className="admin-detail-stack"><DetailRow label="User ID" value={user.id} /><DetailRow label={t.status} value={user.status === "active" ? t.active : t.suspended} /><DetailRow label={t.emailStatus} value={user.emailVerified ? t.verified : t.unverified} /><DetailRow label={t.registered} value={date(user.createdAt, locale)} />
-          <label className="admin-field">{t.reason}<input value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} /></label>
+        {message && <div className="admin-v2-message" role="alert">{message}</div>}
+        {tab === "account" && <div className="admin-detail-stack"><DetailRow label={locale === "en" ? "User ID" : "用户 ID"} value={user.id} /><DetailRow label={t.status} value={user.status === "active" ? t.active : t.suspended} /><DetailRow label={t.emailStatus} value={user.emailVerified ? t.verified : t.unverified} /><DetailRow label={t.registered} value={date(user.createdAt, locale)} />
+          {canManage && <><label className="admin-field">{t.reason}<input value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} /></label>
           <div className="admin-action-grid"><button className={user.status === "active" ? "danger" : ""} onClick={() => mutate("status", { status: user.status === "active" ? "suspended" : "active", reason: form.reason })}>{user.status === "active" ? t.suspend : t.restore}</button>
             <button onClick={() => mutate("sessions", { reason: form.reason })}>{t.revoke}</button>
             {!user.emailVerified && <button onClick={() => mutate("message", { kind: "verify", reason: form.reason })}>{t.resendVerify}</button>}
-            <button onClick={() => mutate("message", { kind: "reset", reason: form.reason })}>{t.sendReset}</button></div>
-          <div className="admin-adjust-card"><h3>{t.adjust}</h3><div className="admin-form-grid"><label>{t.amount}<input type="number" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} /></label><label>{t.reasonCode}<select value={form.reasonCode} onChange={(event) => setForm({ ...form, reasonCode: event.target.value })}><option value="customer_support">customer_support</option><option value="service_compensation">service_compensation</option><option value="fraud_reversal">fraud_reversal</option><option value="manual_correction">manual_correction</option></select></label><label className="wide">{t.note}<input value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} /></label></div>
-            <button className="admin-primary" onClick={() => onMutate("credits", { amount: Number(form.amount), reasonCode: form.reasonCode, note: form.note })}>{t.adjust}</button></div></div>}
+            <button onClick={() => mutate("message", { kind: "reset", reason: form.reason })}>{t.sendReset}</button></div></>}
+          {credits && allowed(session, "credits.adjust") && <div className="admin-adjust-card"><h3>{t.adjust}</h3><div className="admin-form-grid"><label>{t.amount}<input type="number" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} /></label><label>{t.reasonCode}<select value={form.reasonCode} onChange={(event) => setForm({ ...form, reasonCode: event.target.value })}><option value="customer_support">customer_support</option><option value="service_compensation">service_compensation</option><option value="fraud_reversal">fraud_reversal</option><option value="manual_correction">manual_correction</option></select></label><label className="wide">{t.note}<input value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} /></label></div>
+            <button className="admin-primary" onClick={() => onMutate("credits", { amount: Number(form.amount), reasonCode: form.reasonCode, note: form.note })}>{t.adjust}</button></div>}</div>}
         {tab === "security" && <div className="admin-list">{detail.sessions.map((item) => <ListRow key={item.id} title={item.userAgent || "Unknown device"} meta={`${date(item.lastSeenAt, locale)} · ${item.id.slice(0, 8)}`} />)}{detail.securityEvents.map((item, index) => <ListRow key={`${item.correlationId}-${index}`} title={item.action} meta={`${item.result} · ${date(item.createdAt, locale)}`} />)}</div>}
-        {tab === "billing" && <div className="admin-detail-stack"><section className="admin-adjust-card admin-membership-card"><h3>{t.membershipPlan}</h3><div className="admin-membership-current"><div><small>{t.membershipPlan}</small><strong>{locale === "en" ? detail.membership.nameEn : detail.membership.nameZh}</strong></div><div><small>{t.fileAllowance}</small><strong>{detail.fileQuota.used} / {detail.fileQuota.limit}</strong></div><div><small>{t.membershipExpiry}</small><strong>{detail.membership.currentPeriodEnd ? date(detail.membership.currentPeriodEnd, locale) : t.permanentMembership}</strong></div></div><div className="admin-form-grid"><label>{t.membershipPlan}<select value={form.membershipPlanId} onChange={(event) => setForm({ ...form, membershipPlanId: event.target.value })}>{detail.membershipPlans.map((plan) => <option key={plan.planId} value={plan.planId}>{locale === "en" ? plan.nameEn : plan.nameZh} · {plan.fileLimit} {t.files}</option>)}</select></label><label>{t.membershipExpiry}<input type="date" value={form.membershipExpiry} onChange={(event) => setForm({ ...form, membershipExpiry: event.target.value })} /></label><label className="wide">{t.membershipReason}<input value={form.membershipReason} onChange={(event) => setForm({ ...form, membershipReason: event.target.value })} /></label></div><button className="admin-primary" disabled={!form.membershipReason.trim()} onClick={() => onMutate("membership", { planId: form.membershipPlanId, expiresAt: form.membershipExpiry ? new Date(`${form.membershipExpiry}T23:59:59`).getTime() : null, reason: form.membershipReason })}>{t.assignMembership}</button></section><div className="admin-list"><ListRow title={t.balance} value={number(detail.balance, locale)} />{detail.subscriptions.map((item) => <ListRow key={item.id} title={locale === "en" ? item.nameEn : item.nameZh} meta={`${item.provider} · ${item.status}`} />)}{detail.invoices.map((item) => <ListRow key={item.id} title={`${item.amountPaid / 100} ${item.currency}`} meta={`${item.provider} · ${item.status}`} />)}{detail.credits.map((item) => <ListRow key={item.id} title={locale === "en" ? item.descriptionEn : item.descriptionZh} meta={`${item.type} · ${date(item.createdAt, locale)}`} value={`${item.amount > 0 ? "+" : ""}${item.amount}`} />)}</div></div>}
-        {tab === "activity" && <div className="admin-list">{detail.tasks.map((item) => <ListRow key={item.id} title={locale === "en" ? item.toolNameEn : item.toolNameZh} meta={`${item.status} · ${date(item.createdAt, locale)}`} value={`-${item.creditCost}`} />)}{detail.files.map((item) => <ListRow key={item.id} title={item.name} meta={`${item.mimeType} · ${date(item.createdAt, locale)}`} value={bytes(item.sizeBytes, locale)} />)}</div>}
-        {tab === "support" && <div className="admin-detail-stack"><label className="admin-field">{t.supportNote}<textarea rows="4" value={form.supportNote} onChange={(event) => setForm({ ...form, supportNote: event.target.value })} /></label><button className="admin-primary" onClick={() => onMutate("note", { category: "general", body: form.supportNote })}>{t.addNote}</button><div className="admin-list">{detail.notes.map((item) => <ListRow key={item.id} title={item.category} meta={`${item.authorEmail || "system"} · ${date(item.createdAt, locale)}`} body={item.body} />)}</div></div>}
+        {tab === "billing" && billing && <div className="admin-detail-stack">
+          <section className="admin-adjust-card admin-membership-card">
+            <h3>{t.membershipPlan}</h3>
+            <div className="admin-membership-current">
+              <div><small>{t.membershipPlan}</small><strong>{locale === "en" ? detail.membership.nameEn : detail.membership.nameZh}</strong></div>
+              <div><small>{t.fileAllowance}</small><strong>{detail.fileQuota.used} / {detail.fileQuota.limit}</strong></div>
+              <div><small>{t.membershipExpiry}</small><strong>{detail.membership.currentPeriodEnd ? date(detail.membership.currentPeriodEnd, locale) : t.permanentMembership}</strong></div>
+            </div>
+            {allowed(session, "billing.manage") && detail.membershipPlans && <>
+              <div className="admin-form-grid">
+                <label>{t.membershipPlan}<select value={form.membershipPlanId} onChange={(event) => setForm({ ...form, membershipPlanId: event.target.value })}>
+                  {detail.membershipPlans.map((plan) => <option key={plan.planId} value={plan.planId}>{locale === "en" ? plan.nameEn : plan.nameZh} · {plan.fileLimit} {t.files}</option>)}
+                </select></label>
+                <label>{t.membershipExpiry}<input type="date" value={form.membershipExpiry} onChange={(event) => setForm({ ...form, membershipExpiry: event.target.value })} /></label>
+                <label className="wide">{t.membershipReason}<input value={form.membershipReason} onChange={(event) => setForm({ ...form, membershipReason: event.target.value })} /></label>
+              </div>
+              <button className="admin-primary" disabled={!form.membershipReason.trim()} onClick={() => onMutate("membership", {
+                planId: form.membershipPlanId, expiresAt: form.membershipExpiry ? new Date(`${form.membershipExpiry}T23:59:59`).getTime() : null, reason: form.membershipReason,
+              })}>{t.assignMembership}</button>
+            </>}
+          </section>
+          <div className="admin-list">
+            {detail.subscriptions.map((item) => <ListRow key={item.id} title={locale === "en" ? item.nameEn : item.nameZh} meta={`${item.provider} · ${statusLabel(item.status, locale)}`} />)}
+            {detail.invoices.map((item) => <ListRow key={item.id} title={`${item.amountPaid / 100} ${item.currency}`} meta={`${item.provider} · ${statusLabel(item.status, locale)}`} />)}
+          </div>
+        </div>}
+        {tab === "credits" && credits && <div className="admin-list">
+          <ListRow title={t.balance} value={number(detail.balance, locale)} />
+          {detail.credits.map((item) => <ListRow key={item.id} title={locale === "en" ? item.descriptionEn : item.descriptionZh} meta={`${item.type} · ${date(item.createdAt, locale)}`} value={`${item.amount > 0 ? "+" : ""}${item.amount}`} />)}
+        </div>}
+        {tab === "activity" && <div className="admin-list">{detail.tasks.map((item) => <ListRow key={item.id} title={locale === "en" ? item.toolNameEn : item.toolNameZh} meta={`${statusLabel(item.status, locale)} · ${date(item.createdAt, locale)}`} value={credits && item.creditCost != null ? `-${item.creditCost}` : undefined} />)}{detail.files.map((item) => <ListRow key={item.id} title={item.name} meta={`${item.mimeType} · ${date(item.createdAt, locale)}`} value={bytes(item.sizeBytes, locale)} />)}</div>}
+        {tab === "support" && <div className="admin-detail-stack">{canManage && <><label className="admin-field">{t.supportNote}<textarea rows="4" value={form.supportNote} onChange={(event) => setForm({ ...form, supportNote: event.target.value })} /></label><button className="admin-primary" onClick={() => onMutate("note", { category: "general", body: form.supportNote })}>{t.addNote}</button></>}<div className="admin-list">{detail.notes.map((item) => <ListRow key={item.id} title={item.category} meta={`${item.authorEmail || "system"} · ${date(item.createdAt, locale)}`} body={item.body} />)}</div></div>}
       </div>
     </aside>
-  </div>;
+  </dialog>;
 }
 function DetailRow({ label, value }) { return <div className="admin-detail-row"><small>{label}</small><strong>{value || "—"}</strong></div>; }
 function ListRow({ title, meta, value, body }) { return <div className="admin-list-row"><div><strong>{title}</strong>{meta && <small>{meta}</small>}{body && <p>{body}</p>}</div>{value != null && <b>{value}</b>}</div>; }
 
-function SupportCenterView({ data, detail, locale, status, onStatus, onSelect, onReply, onResolve, busy }) {
+function SupportCenterView({ data, detail, locale, canManage, status, onStatus, onSelect, onReply, onResolve, busy }) {
   const t = copy[locale];
   const [reply, setReply] = useState("");
   const [priority, setPriority] = useState("normal");
@@ -974,17 +985,17 @@ function SupportCenterView({ data, detail, locale, status, onStatus, onSelect, o
       <Metric icon={CheckCircle} label={t.resolvedSupport} value={data?.counts?.resolved || 0} tone="green" />
     </section>
     <section className="admin-support-layout">
-      <article className="admin-v2-panel support-ticket-list"><header><div><small>CUSTOMER SUPPORT</small><h2>{t.supportQueue}</h2></div><select value={status} onChange={(event) => onStatus(event.target.value)}><option value="">{t.all}</option><option value="awaiting_agent">{t.awaitingAgent}</option><option value="in_progress">{t.inProgress}</option><option value="open">{locale === "en" ? "AI conversations" : "AI 咨询"}</option><option value="resolved">{t.resolvedSupport}</option></select></header><div>
+      <article className="admin-v2-panel support-ticket-list"><header><div><h2>{t.supportQueue}</h2></div><select value={status} onChange={(event) => onStatus(event.target.value)}><option value="">{t.all}</option><option value="awaiting_agent">{t.awaitingAgent}</option><option value="in_progress">{t.inProgress}</option><option value="open">{locale === "en" ? "AI conversations" : "AI 咨询"}</option><option value="resolved">{t.resolvedSupport}</option></select></header><div>
         {data?.conversations?.map((ticket) => <button key={ticket.id} className={detail?.id === ticket.id ? "active" : ""} onClick={() => onSelect(ticket.id)}><span className={`support-ticket-avatar ${ticket.status}`}>{ticket.userName?.slice(0,1).toUpperCase()}</span><div><strong>{ticket.subject}</strong><small>{ticket.userName} · {ticket.userEmail}</small><p>{ticket.latestMessage}</p></div><aside><em className={`admin-badge ${ticket.status}`}>{ticket.status === "awaiting_agent" ? t.awaitingAgent : ticket.status === "in_progress" ? t.inProgress : ticket.status === "resolved" ? t.resolvedSupport : ticket.status}</em><small>{date(ticket.updatedAt, locale)}</small></aside></button>)}
         {!data?.conversations?.length && <div className="admin-empty">{t.noTickets}</div>}
       </div></article>
       <article className="admin-v2-panel support-ticket-detail">{detail ? <>
-        <header><div><small>{detail.userEmail}</small><h2>{detail.subject}</h2><p>{detail.userName} · {detail.messageCount} messages</p></div><label>{t.priority}<select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label></header>
+        <header><div><small>{detail.userEmail}</small><h2>{detail.subject}</h2><p>{detail.userName} · {detail.messageCount}{locale === "en" ? " messages" : " 条消息"}</p></div><label>{t.priority}<select disabled={!canManage} value={priority} onChange={(event) => setPriority(event.target.value)}><option value="low">{locale === "en" ? "Low" : "低"}</option><option value="normal">{locale === "en" ? "Normal" : "普通"}</option><option value="high">{locale === "en" ? "High" : "高"}</option><option value="urgent">{locale === "en" ? "Urgent" : "紧急"}</option></select></label></header>
         <div className="admin-support-messages">{detail.messages?.map((item) => <div className={`admin-support-message ${item.senderType}`} key={item.id}><span>{item.senderType === "user" ? detail.userName?.slice(0,1).toUpperCase() : item.senderType === "admin" ? <UserCircle size={16} /> : <Robot size={16} />}</span><div><small>{item.senderType === "user" ? detail.userName : item.senderType === "admin" ? (locale === "en" ? "Administrator reply" : "管理员回复") : item.senderType === "system" ? "System" : "OneShow AI"} · {date(item.createdAt, locale)}</small><p>{item.body}</p>{item.sourceType?.includes("knowledge") && <em>{locale === "en" ? "Knowledge assisted" : "知识库辅助"}</em>}</div></div>)}</div>
-        <div className="admin-support-reply"><textarea rows="4" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={t.replyUser} /><button disabled={busy || !reply.trim()} onClick={submitReply}><PaperPlaneTilt size={17} />{t.replyUser}</button></div>
-        <div className="support-resolution-box"><label className="support-publish-toggle"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />{t.publishKnowledge}</label>{publish && <div className="support-knowledge-form"><label>{t.knowledgeTitle}<input value={knowledge.title} onChange={(event) => setKnowledge({ ...knowledge, title: event.target.value })} /></label><label>{t.knowledgeQuestion}<textarea rows="2" value={knowledge.question} onChange={(event) => setKnowledge({ ...knowledge, question: event.target.value })} /></label><label>{t.knowledgeAnswer}<textarea rows="3" value={knowledge.answer} onChange={(event) => setKnowledge({ ...knowledge, answer: event.target.value })} /></label><label>{t.knowledgeKeywords}<input value={knowledge.keywords} onChange={(event) => setKnowledge({ ...knowledge, keywords: event.target.value })} /></label></div>}<button className="admin-support-resolve" disabled={busy || (publish && (!knowledge.title.trim() || !knowledge.question.trim() || !knowledge.answer.trim()))} onClick={() => onResolve(detail.id, { publishKnowledge: publish, knowledge })}><CheckCircle size={17} />{t.resolveTicket}</button></div>
+        {canManage && <><div className="admin-support-reply"><textarea rows="4" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={t.replyUser} /><button disabled={busy || !reply.trim()} onClick={submitReply}><PaperPlaneTilt size={17} />{t.replyUser}</button></div>
+        <div className="support-resolution-box"><label className="support-publish-toggle"><input type="checkbox" checked={publish} onChange={(event) => setPublish(event.target.checked)} />{t.publishKnowledge}</label>{publish && <div className="support-knowledge-form"><label>{t.knowledgeTitle}<input value={knowledge.title} onChange={(event) => setKnowledge({ ...knowledge, title: event.target.value })} /></label><label>{t.knowledgeQuestion}<textarea rows="2" value={knowledge.question} onChange={(event) => setKnowledge({ ...knowledge, question: event.target.value })} /></label><label>{t.knowledgeAnswer}<textarea rows="3" value={knowledge.answer} onChange={(event) => setKnowledge({ ...knowledge, answer: event.target.value })} /></label><label>{t.knowledgeKeywords}<input value={knowledge.keywords} onChange={(event) => setKnowledge({ ...knowledge, keywords: event.target.value })} /></label></div>}<button className="admin-support-resolve" disabled={busy || (publish && (!knowledge.title.trim() || !knowledge.question.trim() || !knowledge.answer.trim()))} onClick={() => onResolve(detail.id, { publishKnowledge: publish, knowledge })}><CheckCircle size={17} />{t.resolveTicket}</button></div></>}
       </> : <div className="support-detail-empty"><ChatCircleDots size={42} weight="duotone" /><p>{t.selectTicket}</p></div>}</article>
-      <aside className="admin-v2-panel support-knowledge-list"><header><div><small>VERIFIED ANSWERS</small><h2>{t.supportKnowledge}</h2></div><BookOpenText size={22} /></header><div>{data?.knowledge?.map((item) => <article key={item.id}><strong>{item.title}</strong><small>{item.locale} · {date(item.updatedAt, locale)}</small><p>{item.answer}</p></article>)}</div></aside>
+      <aside className="admin-v2-panel support-knowledge-list"><header><div><h2>{t.supportKnowledge}</h2></div><BookOpenText size={22} /></header><div>{data?.knowledge?.map((item) => <article key={item.id}><strong>{item.title}</strong><small>{item.locale} · {date(item.updatedAt, locale)}</small><p>{item.answer}</p></article>)}</div></aside>
     </section>
   </div>;
 }
@@ -1035,178 +1046,15 @@ function PaymentProviderEditor({ provider, locale, canManage, onTest, onSave, on
   </article>;
 }
 
-function CommerceView({ data, locale, onApprove, canManage, onProviderTest, onProviderSave, onProviderToggle }) {
+function CommerceView({ data, locale, canApprove, onApprove, canManage, onProviderTest, onProviderSave, onProviderToggle }) {
   const t = copy[locale];
   const [tab, setTab] = useState("channels");
   const sections = { approvals: data?.approvals, subscriptions: data?.subscriptions, invoices: data?.invoices, orders: data?.orders, refunds: data?.refunds, disputes: data?.disputes, exceptions: data?.exceptions };
-  return <div className="admin-page-stack"><div className="admin-provider-strip">{data?.providers?.map((provider) => <div key={provider.id}><span className={provider.enabled ? "ok" : provider.configured ? "warn" : "off"} /><strong>{provider.id}</strong><small>{provider.enabled ? "enabled" : provider.configured ? "configured" : "not configured"}</small></div>)}</div>
+  return <div className="admin-page-stack"><div className="admin-provider-strip">{data?.providers?.map((provider) => <div key={provider.id}><span className={provider.enabled ? "ok" : provider.configured ? "warn" : "off"} /><strong>{provider.id}</strong><small>{locale === "en" ? (provider.enabled ? "Enabled" : provider.configured ? "Configured" : "Not configured") : (provider.enabled ? "已启用" : provider.configured ? "已配置" : "未配置")}</small></div>)}</div>
     <section className="admin-v2-panel admin-table-panel"><nav className="admin-section-tabs"><button className={tab === "channels" ? "active" : ""} onClick={() => setTab("channels")}>{locale === "en" ? "Payment channels" : "支付通道"} <span>{data?.providers?.filter((item) => item.enabled).length || 0}</span></button>{Object.keys(sections).map((key) => <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{t[key]} <span>{sections[key]?.length || 0}</span></button>)}</nav>
       {tab === "channels" ? <div className="payment-provider-grid">{(data?.providers || []).filter((item) => item.id !== "stripe").map((provider) => <PaymentProviderEditor key={provider.id} provider={provider} locale={locale} canManage={canManage} onTest={onProviderTest} onSave={onProviderSave} onToggle={onProviderToggle} />)}<article className="admin-v2-panel payment-provider-note"><ShieldCheck size={25} /><h3>{locale === "en" ? "Commercial safeguards" : "商业支付安全规则"}</h3><ul><li>{locale === "en" ? "Channels are disabled by default" : "支付通道默认关闭，配置完成后再单独开启"}</li><li>{locale === "en" ? "Disabling stops new orders without losing valid pending callbacks" : "关闭开关只停止新订单，已有订单仍可安全到账"}</li><li>{locale === "en" ? "Credits are granted only after verified server notifications" : "只有服务端验签成功后才发放积分"}</li><li>{locale === "en" ? "Duplicate callbacks never grant twice" : "重复回调不会重复到账"}</li></ul></article></div> : <div className="admin-v2-table-wrap"><table><thead><tr><th>ID / {t.account}</th><th>{t.status}</th><th>{t.provider}</th><th>{t.time}</th><th /></tr></thead><tbody>
-        {(sections[tab] || []).map((item) => <tr key={item.id}><td><strong>{item.email || item.requesterEmail || item.target_id || item.id}</strong><small>{item.id}</small></td><td><span className={`admin-badge ${item.status}`}>{item.status}</span></td><td>{item.provider || item.action || "—"}</td><td>{date(item.createdAt || item.created_at, locale)}</td><td>{tab === "approvals" && item.status === "pending" && <button className="admin-link" onClick={() => onApprove(item.id)}>{t.approve}</button>}</td></tr>)}
+        {(sections[tab] || []).map((item) => <tr key={item.id}><td><strong>{item.email || item.requesterEmail || item.target_id || item.id}</strong><small>{item.id}</small></td><td><span className={`admin-badge ${item.status}`}>{statusLabel(item.status, locale)}</span></td><td>{item.provider || item.action || "—"}</td><td>{date(item.createdAt || item.created_at, locale)}</td><td>{canApprove && tab === "approvals" && item.status === "pending" && <button className="admin-link" onClick={() => onApprove(item.id)}>{t.approve}</button>}</td></tr>)}
         {!sections[tab]?.length && <tr><td colSpan="5" className="admin-empty">{t.noData}</td></tr>}</tbody></table></div>}</section></div>;
-}
-
-function ToolsView({ data, locale, onLifecycle, onBranding, onResetBranding, onPricing, onFeaturedPlacement, onSearchProfile, onManual }) {
-  const t = copy[locale];
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [brandingTool, setBrandingTool] = useState(null);
-  const [branding, setBranding] = useState({ icon: null, iconColor: "#2768EB", iconBackground: "#EDF4FF", reason: "" });
-  const [previewUrl, setPreviewUrl] = useState("");
-  const [pricingTool, setPricingTool] = useState(null);
-  const [pricing, setPricing] = useState({ mode: "paid", creditCost: 1, reason: "" });
-  const [featuredIds, setFeaturedIds] = useState([]);
-  const [searchTool, setSearchTool] = useState(null);
-  const [searchDraft, setSearchDraft] = useState({ aliasesZh: "", aliasesEn: "", exampleQueries: "", capabilities: "", exclusions: "", searchPriority: 0, enabled: true, reason: "" });
-  const [manualTool, setManualTool] = useState(null);
-  const [manualDraft, setManualDraft] = useState({ titleZh: "", titleEn: "", summaryZh: "", summaryEn: "", contentZh: "", contentEn: "", status: "draft", homepageVisible: false, supportEnabled: true, reason: "" });
-  const [saving, setSaving] = useState(false);
-  const tools = data?.tools || [];
-  useEffect(() => {
-    setFeaturedIds([...tools].filter((tool) => Number(tool.featuredRank) > 0).sort((a, b) => a.featuredRank - b.featuredRank).map((tool) => tool.id));
-  }, [data]);
-  const publicationState = (tool) => tool.active ? "published" : tool.lifecycleState === "testing" ? "testing" : "offline";
-  const onlineCount = tools.filter((tool) => publicationState(tool) === "published").length;
-  const testingCount = tools.filter((tool) => publicationState(tool) === "testing").length;
-  const offlineCount = tools.length - onlineCount - testingCount;
-  const normalizedQuery = query.trim().toLowerCase();
-  const visibleTools = tools.filter((tool) => {
-    if (filter === "online" && publicationState(tool) !== "published") return false;
-    if (filter === "testing" && publicationState(tool) !== "testing") return false;
-    if (filter === "offline" && publicationState(tool) !== "offline") return false;
-    if (!normalizedQuery) return true;
-    return [tool.slug, tool.nameZh, tool.nameEn, tool.category].some((value) => String(value || "").toLowerCase().includes(normalizedQuery));
-  });
-  useEffect(() => () => { if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  const openBranding = (tool) => {
-    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
-    setBrandingTool(tool);
-    setPreviewUrl(tool.iconUrl || "");
-    setBranding({ icon: null, iconColor: tool.iconColor || "#2768EB", iconBackground: tool.iconBackground || "#EDF4FF", reason: "" });
-  };
-  const chooseIcon = (file) => {
-    if (!file) return;
-    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(URL.createObjectURL(file));
-    setBranding((current) => ({ ...current, icon: file }));
-  };
-  const saveBranding = async (event) => {
-    event.preventDefault();
-    if (!branding.reason.trim()) return;
-    const form = new FormData();
-    form.set("reason", branding.reason.trim());
-    form.set("iconColor", branding.iconColor);
-    form.set("iconBackground", branding.iconBackground);
-    if (branding.icon) form.set("icon", branding.icon);
-    setSaving(true);
-    try { if (await onBranding(brandingTool.id, form)) setBrandingTool(null); }
-    finally { setSaving(false); }
-  };
-  const openPricing = (tool) => {
-    const creditCost = Number(tool.creditCost || 0);
-    setPricingTool(tool);
-    setPricing({ mode: creditCost === 0 ? "free" : "paid", creditCost: Math.max(1, creditCost), reason: "" });
-  };
-  const savePricing = async (event) => {
-    event.preventDefault();
-    if (!pricing.reason.trim()) return;
-    setSaving(true);
-    try {
-      const creditCost = pricing.mode === "free" ? 0 : Math.max(1, Number(pricing.creditCost || 1));
-      if (await onPricing(pricingTool.id, { creditCost, reason: pricing.reason.trim() })) setPricingTool(null);
-    } finally { setSaving(false); }
-  };
-  const toggleFeatured = (id) => setFeaturedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-  const moveFeatured = (id, delta) => setFeaturedIds((current) => {
-    const from = current.indexOf(id); const to = from + delta;
-    if (from < 0 || to < 0 || to >= current.length) return current;
-    const next = [...current]; [next[from], next[to]] = [next[to], next[from]]; return next;
-  });
-  const saveFeatured = async () => {
-    setSaving(true);
-    try { await onFeaturedPlacement(featuredIds); } finally { setSaving(false); }
-  };
-  const openSearchProfile = (tool) => {
-    const profile = tool.searchProfile || {};
-    setSearchTool(tool); setSearchDraft({
-      aliasesZh: (profile.aliasesZh || []).join("\n"), aliasesEn: (profile.aliasesEn || []).join("\n"),
-      exampleQueries: (profile.exampleQueries || []).join("\n"), capabilities: (profile.capabilities || []).join("\n"),
-      exclusions: (profile.exclusions || []).join("\n"), searchPriority: Number(profile.searchPriority || 0), enabled: profile.enabled !== false, reason: "",
-    });
-  };
-  const saveSearchProfile = async (event) => {
-    event.preventDefault(); if (!searchDraft.reason.trim()) return;
-    const lines = (value) => String(value || "").split(/[\n,，]/).map((item) => item.trim()).filter(Boolean);
-    setSaving(true);
-    try { if (await onSearchProfile(searchTool.id, { ...searchDraft, aliasesZh: lines(searchDraft.aliasesZh), aliasesEn: lines(searchDraft.aliasesEn), exampleQueries: lines(searchDraft.exampleQueries), capabilities: lines(searchDraft.capabilities), exclusions: lines(searchDraft.exclusions), searchPriority: Number(searchDraft.searchPriority || 0), reason: searchDraft.reason.trim() })) setSearchTool(null); }
-    finally { setSaving(false); }
-  };
-  const openManual = (tool) => {
-    const manual = tool.manual || {};
-    setManualTool(tool);
-    setManualDraft({
-      titleZh: manual.titleZh || `${tool.nameZh}使用手册`, titleEn: manual.titleEn || `${tool.nameEn} User Guide`,
-      summaryZh: manual.summaryZh || "", summaryEn: manual.summaryEn || "", contentZh: manual.contentZh || "", contentEn: manual.contentEn || "",
-      status: manual.status || "draft", homepageVisible: Boolean(manual.homepageVisible), supportEnabled: manual.supportEnabled !== false, reason: "",
-    });
-  };
-  const saveManual = async (event) => {
-    event.preventDefault();
-    if (!manualDraft.reason.trim()) return;
-    setSaving(true);
-    try { if (await onManual(manualTool.id, { ...manualDraft, reason: manualDraft.reason.trim() })) setManualTool(null); }
-    finally { setSaving(false); }
-  };
-  return <div className="admin-tool-publication-page">
-    <section className="admin-tool-publication-head">
-      <div><small>TOOL PUBLICATION</small><h2>{t.publicationTitle}</h2><p>{t.publicationHint}</p></div>
-      <div className="admin-tool-publication-counts"><article><span className="online" /><div><strong>{onlineCount}</strong><small>{t.onlineTools}</small></div></article><article><span className="testing" /><div><strong>{testingCount}</strong><small>{t.testingTools}</small></div></article><article><span /><div><strong>{offlineCount}</strong><small>{t.offlineTools}</small></div></article></div>
-    </section>
-    <section className="admin-featured-placement">
-      <header><span><Megaphone size={22} weight="duotone" /></span><div><h3>{t.featuredPlacement}</h3><p>{t.featuredPlacementHint}</p></div><button className="admin-primary" onClick={saveFeatured} disabled={saving}>{saving ? <SpinnerGap className="spin" size={16} /> : <Check size={16} />}{t.saveFeatured}</button></header>
-      <div>{featuredIds.length ? featuredIds.map((id, index) => { const tool = tools.find((item) => item.id === id); if (!tool) return null; return <article key={id}><b>{index + 1}</b><span className="admin-product-icon" style={{ color: tool.iconColor || "#2768EB", background: tool.iconBackground || "#EDF4FF" }}>{tool.iconUrl ? <img src={tool.iconUrl} alt="" /> : <Wrench size={18} />}</span><div><strong>{locale === "en" ? tool.nameEn : tool.nameZh}</strong><small>{tool.slug}</small></div><button aria-label={t.previous} disabled={index === 0} onClick={() => moveFeatured(id, -1)}><CaretUp size={16} /></button><button aria-label={t.next} disabled={index === featuredIds.length - 1} onClick={() => moveFeatured(id, 1)}><CaretDown size={16} /></button><button className="danger" onClick={() => toggleFeatured(id)}>{t.removeFeatured}</button></article>; }) : <p className="admin-featured-empty">{t.featuredEmpty}</p>}</div>
-    </section>
-    <section className="admin-tool-publication-toolbar">
-      <label><MagnifyingGlass size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchTools} /></label>
-      <nav><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>{t.all} <span>{tools.length}</span></button><button className={filter === "online" ? "active" : ""} onClick={() => setFilter("online")}>{t.onlineOnly} <span>{onlineCount}</span></button><button className={filter === "testing" ? "active" : ""} onClick={() => setFilter("testing")}>{t.testingOnly} <span>{testingCount}</span></button><button className={filter === "offline" ? "active" : ""} onClick={() => setFilter("offline")}>{t.offlineOnly} <span>{offlineCount}</span></button></nav>
-    </section>
-    <div className="admin-tool-admin-grid">{visibleTools.map((tool) => { const state = publicationState(tool); return <article className={`admin-tool-admin-card is-${state}`} key={tool.id}>
-      <header><span className="admin-product-icon" style={{ color: tool.iconColor || "#2768EB", background: tool.iconBackground || "#EDF4FF" }}>{tool.iconUrl ? <img src={tool.iconUrl} alt="" /> : <Wrench size={22} />}</span><div><small>{tool.slug}</small><h3>{locale === "en" ? tool.nameEn : tool.nameZh}</h3></div><i className={`admin-badge ${state}`}><span />{state === "published" ? t.online : state === "testing" ? t.testing : t.offline}</i></header>
-      <p>{locale === "en" ? tool.descriptionEn : tool.descriptionZh}</p><div className="admin-tool-meta"><div><small>{t.cost}</small><strong className={Number(tool.creditCost || 0) === 0 ? "is-free" : ""}>{Number(tool.creditCost || 0) === 0 ? t.freeTool : tool.creditCost}</strong></div><div><small>{t.runtime}</small><strong>{tool.runtimeStatus}</strong></div><div><small>Health</small><strong>{tool.healthStatus || "—"}</strong></div></div>
-      <footer className="admin-tool-publication-action"><span>{tool.category}</span><div><button className={featuredIds.includes(tool.id) ? "featured-active" : ""} onClick={() => toggleFeatured(tool.id)}>{featuredIds.includes(tool.id) ? t.removeFeatured : t.addFeatured}</button><button onClick={() => openManual(tool)}>{locale === "en" ? "Configure guide" : "配置使用手册"}</button><button onClick={() => openSearchProfile(tool)}>{t.configureSearch}</button><button onClick={() => openPricing(tool)}>{t.configurePricing}</button><button onClick={() => openBranding(tool)}>{t.configureBranding}</button><button className="testing" disabled={state === "testing"} onClick={() => onLifecycle(tool.id, "testing")}>{t.putTesting}</button><button className="primary" disabled={state === "published"} onClick={() => onLifecycle(tool.id, "published")}>{t.putOnline}</button><button className="danger" disabled={state === "offline"} onClick={() => onLifecycle(tool.id, "retired")}>{t.takeOffline}</button></div></footer>
-    </article>; })}{!visibleTools.length && <div className="admin-empty admin-tool-publication-empty">{t.noData}</div>}</div>
-    {brandingTool && <div className="admin-branding-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBrandingTool(null); }}><form className="admin-branding-dialog" onSubmit={saveBranding}>
-      <header><div><small>PRODUCT IDENTITY</small><h2>{t.brandingTitle}</h2><p>{locale === "en" ? brandingTool.nameEn : brandingTool.nameZh}</p></div><button type="button" onClick={() => setBrandingTool(null)} aria-label={t.close}><X size={20} /></button></header>
-      <div className="admin-branding-preview"><span style={{ color: branding.iconColor, background: branding.iconBackground }}>{previewUrl ? <img src={previewUrl} alt="" /> : <Wrench size={30} weight="duotone" />}</span><div><strong>{locale === "en" ? brandingTool.nameEn : brandingTool.nameZh}</strong><p>{t.brandingHint}</p></div></div>
-      <label className="admin-branding-upload"><ImageSquare size={20} /><span><strong>{t.iconUpload}</strong><small>PNG / JPG / WebP · 2MB</small></span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => chooseIcon(event.target.files?.[0])} /></label>
-      <div className="admin-branding-colors"><label>{t.iconColor}<span><input type="color" value={branding.iconColor} onChange={(event) => setBranding({ ...branding, iconColor: event.target.value.toUpperCase() })} /><code>{branding.iconColor}</code></span></label><label>{t.iconBackground}<span><input type="color" value={branding.iconBackground} onChange={(event) => setBranding({ ...branding, iconBackground: event.target.value.toUpperCase() })} /><code>{branding.iconBackground}</code></span></label></div>
-      <label>{t.brandingReason}<input value={branding.reason} onChange={(event) => setBranding({ ...branding, reason: event.target.value })} required maxLength="500" /></label>
-      <footer><button type="button" className="danger" disabled={saving || (!brandingTool.iconUrl && !brandingTool.iconColor)} onClick={async () => { if (!branding.reason.trim()) return; setSaving(true); try { if (await onResetBranding(brandingTool.id, branding.reason.trim())) setBrandingTool(null); } finally { setSaving(false); } }}>{t.resetBranding}</button><button className="admin-primary" disabled={saving || !branding.reason.trim()}>{saving ? <SpinnerGap className="spin" size={16} /> : <Check size={16} />}{t.saveBranding}</button></footer>
-    </form></div>}
-    {pricingTool && <div className="admin-branding-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setPricingTool(null); }}><form className="admin-branding-dialog admin-pricing-dialog" onSubmit={savePricing}>
-      <header><div><small>COMMERCIAL SETTINGS</small><h2>{t.pricingTitle}</h2><p>{locale === "en" ? pricingTool.nameEn : pricingTool.nameZh}</p></div><button type="button" onClick={() => setPricingTool(null)} aria-label={t.close}><X size={20} /></button></header>
-      <p className="admin-pricing-hint">{t.pricingHint}</p>
-      <fieldset><legend>{t.pricingMode}</legend><div className="admin-pricing-options"><button type="button" className={pricing.mode === "free" ? "active free" : ""} onClick={() => setPricing({ ...pricing, mode: "free" })}><Gift size={21} weight="duotone" /><span><strong>{t.freeTool}</strong><small>0 Credits</small></span><CheckCircle size={17} weight={pricing.mode === "free" ? "fill" : "regular"} /></button><button type="button" className={pricing.mode === "paid" ? "active" : ""} onClick={() => setPricing({ ...pricing, mode: "paid" })}><Coins size={21} weight="duotone" /><span><strong>{t.paidTool}</strong><small>{t.creditsPerRun}</small></span><CheckCircle size={17} weight={pricing.mode === "paid" ? "fill" : "regular"} /></button></div></fieldset>
-      <label>{t.creditsPerRun}<div className="admin-credit-input"><Coins size={18} /><input type="number" min="1" max="100000" value={pricing.creditCost} disabled={pricing.mode === "free"} onChange={(event) => setPricing({ ...pricing, creditCost: event.target.value })} /><span>Credits</span></div></label>
-      <label>{t.pricingReason}<input value={pricing.reason} onChange={(event) => setPricing({ ...pricing, reason: event.target.value })} required maxLength="500" /></label>
-      <footer><button type="button" onClick={() => setPricingTool(null)}>{t.close}</button><button className="admin-primary" disabled={saving || !pricing.reason.trim()}>{saving ? <SpinnerGap className="spin" size={16} /> : <Check size={16} />}{t.savePricing}</button></footer>
-    </form></div>}
-    {searchTool && <div className="admin-branding-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSearchTool(null); }}><form className="admin-branding-dialog admin-search-profile-dialog" onSubmit={saveSearchProfile}>
-      <header><div><small>SEARCH DISCOVERY</small><h2>{t.searchProfileTitle}</h2><p>{locale === "en" ? searchTool.nameEn : searchTool.nameZh}</p></div><button type="button" onClick={() => setSearchTool(null)} aria-label={t.close}><X size={20} /></button></header>
-      <p className="admin-pricing-hint">{t.searchProfileHint}</p>
-      <div className="admin-search-profile-grid"><label>{t.aliasesZh}<textarea rows="4" value={searchDraft.aliasesZh} onChange={(event) => setSearchDraft({ ...searchDraft, aliasesZh: event.target.value })} /></label><label>{t.aliasesEn}<textarea rows="4" value={searchDraft.aliasesEn} onChange={(event) => setSearchDraft({ ...searchDraft, aliasesEn: event.target.value })} /></label><label>{t.exampleQueries}<textarea rows="4" value={searchDraft.exampleQueries} onChange={(event) => setSearchDraft({ ...searchDraft, exampleQueries: event.target.value })} /></label><label>{t.capabilities}<textarea rows="4" value={searchDraft.capabilities} onChange={(event) => setSearchDraft({ ...searchDraft, capabilities: event.target.value })} /></label><label>{t.exclusions}<textarea rows="3" value={searchDraft.exclusions} onChange={(event) => setSearchDraft({ ...searchDraft, exclusions: event.target.value })} /></label><label>{t.searchPriority}<input type="number" min="-100" max="100" value={searchDraft.searchPriority} onChange={(event) => setSearchDraft({ ...searchDraft, searchPriority: event.target.value })} /></label></div>
-      <label className="admin-search-enabled"><input type="checkbox" checked={searchDraft.enabled} onChange={(event) => setSearchDraft({ ...searchDraft, enabled: event.target.checked })} />{t.searchEnabled}</label>
-      <label>{t.brandingReason}<input value={searchDraft.reason} onChange={(event) => setSearchDraft({ ...searchDraft, reason: event.target.value })} required maxLength="500" /></label>
-      <footer><button type="button" onClick={() => setSearchTool(null)}>{t.close}</button><button className="admin-primary" disabled={saving || !searchDraft.reason.trim()}>{saving ? <SpinnerGap className="spin" size={16} /> : <Check size={16} />}{t.saveSearchProfile}</button></footer>
-    </form></div>}
-    {manualTool && <div className="admin-branding-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setManualTool(null); }}><form className="admin-branding-dialog admin-manual-dialog" onSubmit={saveManual}>
-      <header><div><small>TOOL GUIDE</small><h2>{locale === "en" ? "Tool user guide" : "工具使用手册"}</h2><p>{locale === "en" ? manualTool.nameEn : manualTool.nameZh}</p></div><button type="button" onClick={() => setManualTool(null)} aria-label={t.close}><X size={20} /></button></header>
-      <div className="admin-search-profile-grid"><label>{locale === "en" ? "Chinese title" : "中文标题"}<input value={manualDraft.titleZh} onChange={(event) => setManualDraft({ ...manualDraft, titleZh: event.target.value })} required /></label><label>{locale === "en" ? "English title" : "英文标题"}<input value={manualDraft.titleEn} onChange={(event) => setManualDraft({ ...manualDraft, titleEn: event.target.value })} /></label><label>{locale === "en" ? "Chinese summary" : "中文摘要"}<textarea rows="3" value={manualDraft.summaryZh} onChange={(event) => setManualDraft({ ...manualDraft, summaryZh: event.target.value })} /></label><label>{locale === "en" ? "English summary" : "英文摘要"}<textarea rows="3" value={manualDraft.summaryEn} onChange={(event) => setManualDraft({ ...manualDraft, summaryEn: event.target.value })} /></label><label>{locale === "en" ? "Chinese content" : "中文正文"}<textarea rows="10" value={manualDraft.contentZh} onChange={(event) => setManualDraft({ ...manualDraft, contentZh: event.target.value })} required /></label><label>{locale === "en" ? "English content" : "英文正文"}<textarea rows="10" value={manualDraft.contentEn} onChange={(event) => setManualDraft({ ...manualDraft, contentEn: event.target.value })} /></label></div>
-      <div className="admin-manual-options"><label><input type="checkbox" checked={manualDraft.status === "published"} onChange={(event) => setManualDraft({ ...manualDraft, status: event.target.checked ? "published" : "draft" })} />{locale === "en" ? "Publish guide" : "发布手册"}</label><label><input type="checkbox" checked={manualDraft.homepageVisible} onChange={(event) => setManualDraft({ ...manualDraft, homepageVisible: event.target.checked })} />{locale === "en" ? "Show in homepage resources" : "展示在首页资料区"}</label><label><input type="checkbox" checked={manualDraft.supportEnabled} onChange={(event) => setManualDraft({ ...manualDraft, supportEnabled: event.target.checked })} />{locale === "en" ? "Available to customer support" : "允许客服引用链接"}</label></div>
-      <label>{t.brandingReason}<input value={manualDraft.reason} onChange={(event) => setManualDraft({ ...manualDraft, reason: event.target.value })} required maxLength="500" /></label>
-      <footer><button type="button" onClick={() => setManualTool(null)}>{t.close}</button><button className="admin-primary" disabled={saving || !manualDraft.reason.trim()}>{saving ? <SpinnerGap className="spin" size={16} /> : <Check size={16} />}{locale === "en" ? "Save guide" : "保存手册"}</button></footer>
-    </form></div>}
-  </div>;
 }
 
 function PromotionCenterView({ data, locale, canManage, onCreate, onStatus }) {
@@ -1259,7 +1107,7 @@ function PromotionCenterView({ data, locale, canManage, onCreate, onStatus }) {
   ];
   const activeJourney = hasLink ? 2 : hasChannel ? 2 : 0;
   return <div className="admin-page-stack promotion-center">
-    <section className="promotion-hero admin-v2-panel"><div><small>GROWTH OPERATIONS</small><h2>{zh ? "推广中心" : "Promotion Center"}</h2><p>{zh ? "通过专属链接追踪用户全生命周期行为，驱动注册、下载、使用与支付转化。" : "Track the full customer journey through first-party promotion links."}</p></div><button type="button" onClick={() => setTab("funnel")}><BookOpenText size={17} />{zh ? "了解推广归因" : "Attribution guide"}<ArrowRight size={14} /></button></section>
+    <section className="promotion-hero admin-v2-panel"><div><h2>{zh ? "推广中心" : "Promotion Center"}</h2><p>{zh ? "通过专属链接追踪用户全生命周期行为，驱动注册、下载、使用与支付转化。" : "Track the full customer journey through first-party promotion links."}</p></div><button type="button" onClick={() => setTab("funnel")}><BookOpenText size={17} />{zh ? "了解推广归因" : "Attribution guide"}<ArrowRight size={14} /></button></section>
     <section className="promotion-tabs">{Object.entries(labels).map(([key, label]) => <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}<button className="promotion-export" onClick={exportCsv}><DownloadSimple size={16} />{zh ? "导出 CSV" : "Export CSV"}</button></section>
 
     {showLaunchpad && <section className="promotion-journey" aria-label={zh ? "推广初始化步骤" : "Promotion setup steps"}>{journey.map(({ key, title, body, done, action, Icon }, index) => <button key={key} className={`${done ? "done" : ""} ${index === activeJourney ? "active" : ""}`} onClick={action}><span>{done ? <Check size={17} weight="bold" /> : index + 1}</span><Icon size={21} /><strong>{title}</strong><small>{body}</small><ArrowRight size={17} /></button>)}</section>}
@@ -1281,52 +1129,52 @@ function PromotionCenterView({ data, locale, canManage, onCreate, onStatus }) {
         <Metric icon={Target} label={zh ? "获客成本" : "CAC"} value={totals.registrations ? money(totals.costMinor / totals.registrations) : "—"} />
       </section>
       <section className="admin-v2-grid two">
-        <article className="admin-v2-panel promotion-trend"><header><div><small>DAILY TREND</small><h2>{zh ? "每日访问与注册" : "Daily visits and registrations"}</h2></div><TrendUp size={22} /></header><div>{(data?.daily || []).length ? data.daily.map((row) => { const max = Math.max(...data.daily.map((item) => Number(item.visitors || 0)), 1); return <div key={row.day}><time>{row.day.slice(5)}</time><span><i style={{ width: `${Number(row.visitors || 0) / max * 100}%` }} /></span><b>{row.visitors}</b><em>+{row.registrations}</em></div>; }) : <div className="admin-empty">{zh ? "创建推广链接后，这里会出现真实趋势" : "Create a link to start collecting trends"}</div>}</div></article>
-        <article className="admin-v2-panel promotion-ranking"><header><div><small>CHANNEL PERFORMANCE</small><h2>{zh ? "渠道效果排名" : "Channel ranking"}</h2></div><ChartLineUp size={22} /></header><div>{(data?.channels || []).slice(0, 6).map((row, index) => <div key={row.id}><span>{index + 1}</span><strong>{row.name}<small>{row.platform}</small></strong><b>{row.visitors} {zh ? "访客" : "visits"}</b><em>{rate(row.registrations, row.visitors)}</em></div>)}{!data?.channels?.length && <div className="admin-empty">{zh ? "请先创建渠道" : "Create your first channel"}</div>}</div></article>
+        <article className="admin-v2-panel promotion-trend"><header><div><h2>{zh ? "每日访问与注册" : "Daily visits and registrations"}</h2></div><TrendUp size={22} /></header><div>{(data?.daily || []).length ? data.daily.map((row) => { const max = Math.max(...data.daily.map((item) => Number(item.visitors || 0)), 1); return <div key={row.day}><time>{row.day.slice(5)}</time><span><i style={{ width: `${Number(row.visitors || 0) / max * 100}%` }} /></span><b>{row.visitors}</b><em>+{row.registrations}</em></div>; }) : <div className="admin-empty">{zh ? "创建推广链接后，这里会出现真实趋势" : "Create a link to start collecting trends"}</div>}</div></article>
+        <article className="admin-v2-panel promotion-ranking"><header><div><h2>{zh ? "渠道效果排名" : "Channel ranking"}</h2></div><ChartLineUp size={22} /></header><div>{(data?.channels || []).slice(0, 6).map((row, index) => <div key={row.id}><span>{index + 1}</span><strong>{row.name}<small>{row.platform}</small></strong><b>{row.visitors} {zh ? "访客" : "visits"}</b><em>{rate(row.registrations, row.visitors)}</em></div>)}{!data?.channels?.length && <div className="admin-empty">{zh ? "请先创建渠道" : "Create your first channel"}</div>}</div></article>
       </section>
     </>}
 
-    {tab === "links" && <section className="admin-v2-panel admin-table-panel"><header><div><small>TRACKABLE LINKS</small><h2>{zh ? "专属推广链接" : "Trackable promotion links"}</h2></div>{canManage && <button className="admin-primary" onClick={openLinkSetup}><Plus size={15} />{zh ? "新建链接" : "New link"}</button>}</header>
+    {tab === "links" && <section className="admin-v2-panel admin-table-panel"><header><div><h2>{zh ? "专属推广链接" : "Trackable promotion links"}</h2></div>{canManage && <button className="admin-primary" onClick={openLinkSetup}><Plus size={15} />{zh ? "新建链接" : "New link"}</button>}</header>
       {!hasChannel && <div className="promotion-prerequisite"><span><PaperPlaneTilt size={24} /></span><div><strong>{zh ? "需要先创建推广渠道" : "Create a channel first"}</strong><p>{zh ? "渠道用于标记流量来源。创建后即可在这里生成推广链接。" : "Channels identify traffic sources and are required for tracking links."}</p></div>{canManage && <button className="admin-primary" onClick={openChannelSetup}>{zh ? "去创建渠道" : "Create channel"}<ArrowRight size={15} /></button>}</div>}
       {form.kind === "link" && hasChannel && <div className="promotion-form admin-form-grid"><label>{zh ? "链接名称 *" : "Name *"}<input placeholder={zh ? "例如：小红书秋招笔记 01" : "e.g. Autumn hiring post 01"} value={form.name || ""} onChange={(e) => set("name", e.target.value)} /></label><label>{zh ? "落地页地址 *" : "Destination *"}<input placeholder="https://oneshowtools.com/#tools" value={form.destinationUrl || ""} onChange={(e) => set("destinationUrl", e.target.value)} /></label><label>{zh ? "渠道 *" : "Channel *"}<select value={form.channelId || ""} onChange={(e) => set("channelId", e.target.value)}><option value="">{zh ? "请选择渠道" : "Select channel"}</option>{channels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{zh ? "营销活动（可选）" : "Campaign (optional)"}<select value={form.campaignId || ""} onChange={(e) => set("campaignId", e.target.value)}><option value="">{zh ? "不归属活动" : "No campaign"}</option>{campaigns.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{zh ? "内容标题（可选）" : "Content title (optional)"}<input placeholder={zh ? "用于区分不同文章或笔记" : "Identify a post or article"} value={form.contentTitle || ""} onChange={(e) => set("contentTitle", e.target.value)} /></label><label>{zh ? "自定义短码（可选）" : "Custom code (optional)"}<input placeholder={zh ? "留空则自动生成" : "Generated automatically if blank"} value={form.code || ""} onChange={(e) => set("code", e.target.value)} /></label><div className="promotion-form-actions"><button className="promotion-secondary" onClick={() => setForm({})}>{zh ? "取消" : "Cancel"}</button><button className="admin-primary" disabled={!form.name || !form.destinationUrl || !form.channelId} onClick={() => submit("links", form)}>{zh ? "生成推广链接" : "Create link"}<ArrowRight size={15} /></button></div></div>}
       <div className="admin-v2-table-wrap"><table><thead><tr><th>{zh ? "内容 / 链接" : "Content / Link"}</th><th>{zh ? "渠道" : "Channel"}</th><th>{zh ? "活动" : "Campaign"}</th><th>{zh ? "访客" : "Visitors"}</th><th>{zh ? "注册" : "Registrations"}</th><th>{zh ? "转化率" : "CVR"}</th><th /></tr></thead><tbody>{links.map((row) => <tr key={row.id}><td><strong>{row.name}</strong><small>{data.shortLinkBase}{row.code}</small></td><td>{row.channelName}</td><td>{row.campaignName || "—"}</td><td>{row.visitors}</td><td>{row.registrations}</td><td>{rate(row.registrations, row.visitors)}</td><td><button className="admin-link" onClick={() => copyLink(row.code)}><CopyIcon size={15} /></button><button className="admin-link" onClick={() => showQr(row)}><QrCode size={15} /></button>{canManage && <button className="admin-link" onClick={() => onStatus("links", row.id, row.status === "active" ? "inactive" : "active")}>{row.status === "active" ? (zh ? "停用" : "Disable") : (zh ? "启用" : "Enable")}</button>}</td></tr>)}{!links.length && <tr><td colSpan="7" className="admin-empty">{hasChannel ? (zh ? "还没有推广链接，点击右上角开始创建" : "No tracking links yet") : (zh ? "创建渠道后，推广链接会显示在这里" : "Links will appear after you create a channel")}</td></tr>}</tbody></table></div></section>}
 
-    {tab === "campaigns" && <section className="admin-v2-panel admin-table-panel"><header><div><small>CAMPAIGNS</small><h2>{zh ? "营销活动" : "Marketing campaigns"}</h2></div>{canManage && <button className="admin-primary" onClick={() => setForm({ kind: "campaign" })}><Plus size={15} />{zh ? "新建活动" : "New campaign"}</button>}</header>{form.kind === "campaign" && <div className="promotion-form admin-form-grid"><label>{zh ? "活动名称" : "Name"}<input value={form.name || ""} onChange={(e) => set("name", e.target.value)} /></label><label>{zh ? "推广目标" : "Objective"}<input value={form.objective || ""} onChange={(e) => set("objective", e.target.value)} /></label><button className="admin-primary" disabled={!form.name} onClick={() => submit("campaigns", form)}>{zh ? "创建活动" : "Create campaign"}</button></div>}<div className="admin-v2-table-wrap"><table><thead><tr><th>{zh ? "活动" : "Campaign"}</th><th>{zh ? "状态" : "Status"}</th><th>{zh ? "链接" : "Links"}</th><th>{zh ? "访客" : "Visitors"}</th><th>{zh ? "注册" : "Registrations"}</th><th>{zh ? "成本" : "Cost"}</th><th /></tr></thead><tbody>{data?.campaigns?.map((row) => <tr key={row.id}><td><strong>{row.name}</strong><small>{row.objective || "—"}</small></td><td><span className={`admin-badge ${row.status}`}>{row.status}</span></td><td>{row.links}</td><td>{row.visitors}</td><td>{row.registrations}</td><td>{money(row.costMinor)}</td><td>{canManage && <button className="admin-link" onClick={() => onStatus("campaigns", row.id, row.status === "active" ? "paused" : "active")}>{row.status === "active" ? (zh ? "暂停" : "Pause") : (zh ? "启用" : "Activate")}</button>}</td></tr>)}</tbody></table></div></section>}
+    {tab === "campaigns" && <section className="admin-v2-panel admin-table-panel"><header><div><h2>{zh ? "营销活动" : "Marketing campaigns"}</h2></div>{canManage && <button className="admin-primary" onClick={() => setForm({ kind: "campaign" })}><Plus size={15} />{zh ? "新建活动" : "New campaign"}</button>}</header>{form.kind === "campaign" && <div className="promotion-form admin-form-grid"><label>{zh ? "活动名称" : "Name"}<input value={form.name || ""} onChange={(e) => set("name", e.target.value)} /></label><label>{zh ? "推广目标" : "Objective"}<input value={form.objective || ""} onChange={(e) => set("objective", e.target.value)} /></label><button className="admin-primary" disabled={!form.name} onClick={() => submit("campaigns", form)}>{zh ? "创建活动" : "Create campaign"}</button></div>}<div className="admin-v2-table-wrap"><table><thead><tr><th>{zh ? "活动" : "Campaign"}</th><th>{zh ? "状态" : "Status"}</th><th>{zh ? "链接" : "Links"}</th><th>{zh ? "访客" : "Visitors"}</th><th>{zh ? "注册" : "Registrations"}</th><th>{zh ? "成本" : "Cost"}</th><th /></tr></thead><tbody>{data?.campaigns?.map((row) => <tr key={row.id}><td><strong>{row.name}</strong><small>{row.objective || "—"}</small></td><td><span className={`admin-badge ${row.status}`}>{statusLabel(row.status, locale)}</span></td><td>{row.links}</td><td>{row.visitors}</td><td>{row.registrations}</td><td>{money(row.costMinor)}</td><td>{canManage && <button className="admin-link" onClick={() => onStatus("campaigns", row.id, row.status === "active" ? "paused" : "active")}>{row.status === "active" ? (zh ? "暂停" : "Pause") : (zh ? "启用" : "Activate")}</button>}</td></tr>)}</tbody></table></div></section>}
 
-    {tab === "channels" && <section className="admin-v2-panel admin-table-panel"><header><div><small>CHANNEL COMPARISON</small><h2>{zh ? "渠道分析" : "Channel analysis"}</h2></div>{canManage && <button className="admin-primary" onClick={() => setForm({ kind: "channel" })}><Plus size={15} />{zh ? "新增渠道" : "New channel"}</button>}</header>{form.kind === "channel" && <div className="promotion-form admin-form-grid"><label>{zh ? "渠道名称" : "Name"}<input placeholder={zh ? "例如：牛客" : "e.g. Nowcoder"} value={form.name || ""} onChange={(e) => set("name", e.target.value)} /></label><label>{zh ? "平台标识" : "Platform code"}<input placeholder="nowcoder" value={form.platform || ""} onChange={(e) => set("platform", e.target.value)} /></label><button className="admin-primary" disabled={!form.name || !form.platform} onClick={() => submit("channels", form)}>{zh ? "保存渠道" : "Save channel"}</button></div>}<div className="admin-v2-table-wrap"><table><thead><tr><th>{zh ? "渠道" : "Channel"}</th><th>{zh ? "访客" : "Visitors"}</th><th>{zh ? "注册" : "Registrations"}</th><th>{zh ? "激活" : "Activated"}</th><th>{zh ? "订单" : "Orders"}</th><th>{zh ? "收入" : "Revenue"}</th><th>{zh ? "访问→注册" : "Visit→register"}</th><th /></tr></thead><tbody>{data?.channels?.map((row) => <tr key={row.id}><td><strong>{row.name}</strong><small>{row.platform}</small></td><td>{row.visitors}</td><td>{row.registrations}</td><td>{row.users}</td><td>{row.orders}</td><td>{money(row.revenueMinor)}</td><td>{rate(row.registrations, row.visitors)}</td><td>{canManage && <button className="admin-link" onClick={() => onStatus("channels", row.id, row.status === "active" ? "inactive" : "active")}>{row.status === "active" ? (zh ? "停用" : "Disable") : (zh ? "启用" : "Enable")}</button>}</td></tr>)}</tbody></table></div></section>}
+    {tab === "channels" && <section className="admin-v2-panel admin-table-panel"><header><div><h2>{zh ? "渠道分析" : "Channel analysis"}</h2></div>{canManage && <button className="admin-primary" onClick={() => setForm({ kind: "channel" })}><Plus size={15} />{zh ? "新增渠道" : "New channel"}</button>}</header>{form.kind === "channel" && <div className="promotion-form admin-form-grid"><label>{zh ? "渠道名称" : "Name"}<input placeholder={zh ? "例如：牛客" : "e.g. Nowcoder"} value={form.name || ""} onChange={(e) => set("name", e.target.value)} /></label><label>{zh ? "平台标识" : "Platform code"}<input placeholder="nowcoder" value={form.platform || ""} onChange={(e) => set("platform", e.target.value)} /></label><button className="admin-primary" disabled={!form.name || !form.platform} onClick={() => submit("channels", form)}>{zh ? "保存渠道" : "Save channel"}</button></div>}<div className="admin-v2-table-wrap"><table><thead><tr><th>{zh ? "渠道" : "Channel"}</th><th>{zh ? "访客" : "Visitors"}</th><th>{zh ? "注册" : "Registrations"}</th><th>{zh ? "激活" : "Activated"}</th><th>{zh ? "订单" : "Orders"}</th><th>{zh ? "收入" : "Revenue"}</th><th>{zh ? "访问→注册" : "Visit→register"}</th><th /></tr></thead><tbody>{data?.channels?.map((row) => <tr key={row.id}><td><strong>{row.name}</strong><small>{row.platform}</small></td><td>{row.visitors}</td><td>{row.registrations}</td><td>{row.users}</td><td>{row.orders}</td><td>{money(row.revenueMinor)}</td><td>{rate(row.registrations, row.visitors)}</td><td>{canManage && <button className="admin-link" onClick={() => onStatus("channels", row.id, row.status === "active" ? "inactive" : "active")}>{row.status === "active" ? (zh ? "停用" : "Disable") : (zh ? "启用" : "Enable")}</button>}</td></tr>)}</tbody></table></div></section>}
 
-    {tab === "funnel" && <section className="admin-v2-panel promotion-funnel"><header><div><small>CONVERSION FUNNEL</small><h2>{zh ? "全链路转化漏斗" : "Full conversion funnel"}</h2></div><Target size={22} /></header><div>{funnel.map(([label, value, Icon], index) => <article key={label} style={{ width: `${100 - index * 8}%` }}><span><Icon size={20} /></span><strong>{label}</strong><b>{number(value, locale)}</b><em>{index ? rate(value, funnel[index - 1][1]) : "100%"}</em></article>)}</div></section>}
+    {tab === "funnel" && <section className="admin-v2-panel promotion-funnel"><header><div><h2>{zh ? "全链路转化漏斗" : "Full conversion funnel"}</h2></div><Target size={22} /></header><div>{funnel.map(([label, value, Icon], index) => <article key={label} style={{ width: `${100 - index * 8}%` }}><span><Icon size={20} /></span><strong>{label}</strong><b>{number(value, locale)}</b><em>{index ? rate(value, funnel[index - 1][1]) : "100%"}</em></article>)}</div></section>}
 
-    {tab === "cost" && <section className="admin-v2-panel promotion-cost"><header><div><small>MANUAL COST ENTRY</small><h2>{zh ? "录入推广成本" : "Record promotion cost"}</h2></div><Receipt size={22} /></header><div className="promotion-form admin-form-grid"><label>{zh ? "营销活动" : "Campaign"}<select value={form.campaignId || ""} onChange={(e) => set("campaignId", e.target.value)}><option value="">—</option>{data?.campaigns?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{zh ? "渠道（可选）" : "Channel (optional)"}<select value={form.channelId || ""} onChange={(e) => set("channelId", e.target.value)}><option value="">—</option>{data?.channels?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{zh ? "金额（元）" : "Amount (CNY)"}<input type="number" min="0" step="0.01" value={form.amount || ""} onChange={(e) => set("amount", e.target.value)} /></label><label>{zh ? "发生日期" : "Date"}<input type="date" value={form.occurredOn || new Date().toISOString().slice(0, 10)} onChange={(e) => set("occurredOn", e.target.value)} /></label><label className="wide">{zh ? "备注" : "Note"}<input value={form.note || ""} onChange={(e) => set("note", e.target.value)} /></label><button className="admin-primary" disabled={!canManage || !form.amount || (!form.campaignId && !form.channelId)} onClick={() => submit("costs", { ...form, occurredOn: form.occurredOn || new Date().toISOString().slice(0, 10) })}>{zh ? "保存成本" : "Save cost"}</button></div></section>}
+    {tab === "cost" && <section className="admin-v2-panel promotion-cost"><header><div><h2>{zh ? "录入推广成本" : "Record promotion cost"}</h2></div><Receipt size={22} /></header><div className="promotion-form admin-form-grid"><label>{zh ? "营销活动" : "Campaign"}<select value={form.campaignId || ""} onChange={(e) => set("campaignId", e.target.value)}><option value="">—</option>{data?.campaigns?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{zh ? "渠道（可选）" : "Channel (optional)"}<select value={form.channelId || ""} onChange={(e) => set("channelId", e.target.value)}><option value="">—</option>{data?.channels?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>{zh ? "金额（元）" : "Amount (CNY)"}<input type="number" min="0" step="0.01" value={form.amount || ""} onChange={(e) => set("amount", e.target.value)} /></label><label>{zh ? "发生日期" : "Date"}<input type="date" value={form.occurredOn || new Date().toISOString().slice(0, 10)} onChange={(e) => set("occurredOn", e.target.value)} /></label><label className="wide">{zh ? "备注" : "Note"}<input value={form.note || ""} onChange={(e) => set("note", e.target.value)} /></label><button className="admin-primary" disabled={!canManage || !form.amount || (!form.campaignId && !form.channelId)} onClick={() => submit("costs", { ...form, occurredOn: form.occurredOn || new Date().toISOString().slice(0, 10) })}>{zh ? "保存成本" : "Save cost"}</button></div></section>}
     {qr && <div className="promotion-qr-backdrop" onClick={() => setQr(null)}><article onClick={(event) => event.stopPropagation()}><button onClick={() => setQr(null)}><X size={18} /></button><img src={qr.image} alt="QR code" /><h3>{qr.name}</h3><p>{data.shortLinkBase}{qr.code}</p><button className="admin-primary" onClick={() => copyLink(qr.code)}><CopyIcon size={16} />{zh ? "复制链接" : "Copy link"}</button></article></div>}
   </div>;
 }
 
-function OperationsView({ data, locale, onRetry }) {
+function OperationsView({ data, locale, initialTab, canManage, onRetry }) {
   const t = copy[locale];
-  const [tab, setTab] = useState("jobs");
+  const [tab, setTab] = useState(initialTab);
   const sections = { jobs: data?.jobs, alerts: data?.alerts, exceptions: data?.reconciliation };
-  return <div className="admin-page-stack">{data?.modelRuntime && <section className="admin-v2-panel"><header><div><small>MODEL RUNTIME</small><h2>{data.modelRuntime.alias}</h2></div><Pulse size={22} /></header><div className="admin-health-list"><Health label={locale === "en" ? "Queued jobs" : "排队任务"} value={data.modelRuntime.queuedJobs} ok={!data.modelRuntime.queuedJobs} /><Health label={locale === "en" ? "24h invocations" : "24 小时调用"} value={data.modelRuntime.invocations24h} ok /><Health label={locale === "en" ? "24h failures" : "24 小时失败"} value={data.modelRuntime.failures24h} ok={!data.modelRuntime.failures24h} /><Health label={locale === "en" ? "Average latency" : "平均延迟"} value={`${data.modelRuntime.averageLatencyMs} ms`} ok /></div></section>}<section className="admin-v2-panel admin-table-panel"><nav className="admin-section-tabs">{Object.keys(sections).map((key) => <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{t[key]} <span>{sections[key]?.length || 0}</span></button>)}</nav>
+  return <div className="admin-page-stack">{data?.modelRuntime && <section className="admin-v2-panel"><header><div><h2>{data.modelRuntime.alias}</h2></div><Pulse size={22} /></header><div className="admin-health-list"><Health label={locale === "en" ? "Queued jobs" : "排队任务"} value={data.modelRuntime.queuedJobs} ok={!data.modelRuntime.queuedJobs} /><Health label={locale === "en" ? "24h invocations" : "24 小时调用"} value={data.modelRuntime.invocations24h} ok /><Health label={locale === "en" ? "24h failures" : "24 小时失败"} value={data.modelRuntime.failures24h} ok={!data.modelRuntime.failures24h} /><Health label={locale === "en" ? "Average latency" : "平均延迟"} value={`${data.modelRuntime.averageLatencyMs} ms`} ok /></div></section>}<section className="admin-v2-panel admin-table-panel"><nav className="admin-section-tabs">{Object.keys(sections).map((key) => <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{t[key]} <span>{sections[key]?.length || 0}</span></button>)}</nav>
     <div className="admin-v2-table-wrap"><table><thead><tr><th>{t.action}</th><th>{t.status}</th><th>{t.target}</th><th>Correlation ID</th><th>{t.time}</th><th /></tr></thead><tbody>
-      {(sections[tab] || []).map((item) => <tr key={item.id}><td><strong>{item.kind || item.title}</strong><small>{item.errorCode || item.severity}</small></td><td><span className={`admin-badge ${item.status}`}>{item.status}</span></td><td>{item.targetType || item.target_type || "—"} / {item.targetId || item.target_id || "—"}</td><td><code>{item.correlationId || "—"}</code></td><td>{date(item.createdAt, locale)}</td><td>{tab === "jobs" && ["failed", "quarantined", "retrying"].includes(item.status) && <button className="admin-link" onClick={() => onRetry(item.id)}>{t.retry}</button>}</td></tr>)}
+      {(sections[tab] || []).map((item) => <tr key={item.id}><td><strong>{item.kind || item.title}</strong><small>{item.errorCode || statusLabel(item.severity, locale)}</small></td><td><span className={`admin-badge ${item.status}`}>{statusLabel(item.status, locale)}</span></td><td>{item.targetType || item.target_type || "—"} / {item.targetId || item.target_id || "—"}</td><td><code>{item.correlationId || "—"}</code></td><td>{date(item.createdAt, locale)}</td><td>{canManage && tab === "jobs" && ["failed", "quarantined", "retrying"].includes(item.status) && <button className="admin-link" onClick={() => onRetry(item.id)}>{t.retry}</button>}</td></tr>)}
       {!sections[tab]?.length && <tr><td colSpan="6" className="admin-empty">{t.noData}</td></tr>}</tbody></table></div></section></div>;
 }
 
 function PrivacyView({ data, locale }) {
   const t = copy[locale];
   return <div className="admin-v2-grid two">
-    <SimplePanel title={t.deletions} icon={UserCircle} rows={data?.deletions?.map((item) => ({ title: item.email, meta: `${item.status} · ${date(item.executeAfter, locale)}`, value: item.activeHolds ? `${item.activeHolds} holds` : "" }))} empty={t.noData} />
-    <SimplePanel title={t.exports} icon={File} rows={data?.exports?.map((item) => ({ title: item.email, meta: `${item.status} · ${date(item.createdAt, locale)}`, value: date(item.expiresAt, locale) }))} empty={t.noData} />
+    <SimplePanel title={t.deletions} icon={UserCircle} rows={data?.deletions?.map((item) => ({ title: item.email, meta: `${statusLabel(item.status, locale)} · ${date(item.executeAfter, locale)}`, value: item.activeHolds ? `${item.activeHolds} holds` : "" }))} empty={t.noData} />
+    <SimplePanel title={t.exports} icon={File} rows={data?.exports?.map((item) => ({ title: item.email, meta: `${statusLabel(item.status, locale)} · ${date(item.createdAt, locale)}`, value: date(item.expiresAt, locale) }))} empty={t.noData} />
     <SimplePanel title={t.policies} icon={Receipt} rows={data?.policies?.map((item) => ({ title: `${item.kind} ${item.version}`, meta: `${item.locale} · ${date(item.effectiveAt, locale)}`, value: item.active ? t.active : "" }))} empty={t.noData} />
     <SimplePanel title={t.holds} icon={LockKey} rows={data?.holds?.map((item) => ({ title: item.email, meta: item.reason, value: item.status }))} empty={t.noData} />
   </div>;
 }
-function SimplePanel({ title, icon: Icon, rows = [], empty }) { return <article className="admin-v2-panel"><header><div><small>OPERATIONS</small><h2>{title}</h2></div><Icon size={22} /></header><div className="admin-list">{rows.map((row, index) => <ListRow key={`${row.title}-${index}`} {...row} />)}{!rows.length && <div className="admin-empty">{empty}</div>}</div></article>; }
+function SimplePanel({ title, icon: Icon, rows = [], empty }) { return <article className="admin-v2-panel"><header><div><h2>{title}</h2></div><Icon size={22} /></header><div className="admin-list">{rows.map((row, index) => <ListRow key={`${row.title}-${index}`} {...row} />)}{!rows.length && <div className="admin-empty">{empty}</div>}</div></article>; }
 
 function AuditView({ data, locale, onPage }) {
   const t = copy[locale];
   return <section className="admin-v2-panel admin-table-panel"><div className="admin-v2-table-wrap"><table><thead><tr><th>{t.action}</th><th>{t.actor}</th><th>{t.target}</th><th>{t.result}</th><th>Correlation ID</th><th>{t.time}</th></tr></thead><tbody>
-    {data?.events?.map((event) => <tr key={event.id}><td><strong>{event.action}</strong><small>{event.permission}</small></td><td>{event.actorEmail || "system"}<small>{event.roles?.join(", ")}</small></td><td>{event.targetType || "—"} / {event.targetId || "—"}<small>{event.reason}</small></td><td><span className={`admin-badge ${event.result}`}>{event.result}</span></td><td><code>{event.correlationId}</code></td><td>{date(event.createdAt, locale)}</td></tr>)}
+    {data?.events?.map((event) => <tr key={event.id}><td><strong>{event.action}</strong><small>{event.permission}</small></td><td>{event.actorEmail || "system"}<small>{event.roles?.map((role) => adminRole(t, role)).join(", ")}</small></td><td>{event.targetType || "—"} / {event.targetId || "—"}<small>{event.reason}</small></td><td><span className={`admin-badge ${event.result}`}>{statusLabel(event.result, locale)}</span></td><td><code>{event.correlationId}</code></td><td>{date(event.createdAt, locale)}</td></tr>)}
     {!data?.events?.length && <tr><td colSpan="6" className="admin-empty">{t.noData}</td></tr>}</tbody></table></div><Pager data={data} onPage={onPage} locale={locale} /></section>;
 }
 
@@ -1334,13 +1182,13 @@ function AdminsView({ data, locale, currentAdminId, onCreate, onRole, onStatus }
   const t = copy[locale];
   const [drafts, setDrafts] = useState({});
   const [create, setCreate] = useState({ identifier: "", role: "operations", reason: "" });
-  const roleLabel = (role) => t[role === "operations" ? "operationsRole" : role === "support" ? "supportRole" : role === "finance" ? "financeRole" : role === "privacy" ? "privacyRole" : role] || role;
+  const roleLabel = (role) => adminRole(t, role);
   const submitCreate = async () => {
     const success = await onCreate(create);
     if (success) setCreate({ identifier: "", role: "operations", reason: "" });
   };
   return <div className="admin-access-stack">
-    <section className="admin-v2-panel admin-add-admin"><header><div><small>ACCESS CONTROL</small><h2>{t.addAdmin}</h2></div><UserCircle size={22} /></header>
+    <section className="admin-v2-panel admin-add-admin"><header><div><h2>{t.addAdmin}</h2></div><UserCircle size={22} /></header>
       <div className="admin-add-admin-body"><p>{t.addAdminHint}</p><div className="admin-add-admin-form">
         <label>{t.adminIdentifier}<input value={create.identifier} placeholder={locale === "en" ? "name@example.com or 13800138000" : "邮箱或 11 位手机号"} onChange={(event) => setCreate({ ...create, identifier: event.target.value })} /></label>
         <label>{t.selectRole}<select value={create.role} onChange={(event) => setCreate({ ...create, role: event.target.value })}>{data?.roles?.map((role) => <option key={role.code} value={role.code}>{roleLabel(role.code)}</option>)}</select></label>
@@ -1377,12 +1225,36 @@ export function AdminApp() {
   const [intelligenceChatRunning, setIntelligenceChatRunning] = useState(false);
   const [supportStatus, setSupportStatus] = useState("");
   const [selectedSupport, setSelectedSupport] = useState(null);
+  const [days, setDays] = useState(30);
+  const [taskTrend, setTaskTrend] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [viewTarget, setViewTarget] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  useEffect(() => {
+    if (!session) document.title = t.signIn + " · OneShowTools";
+  }, [session, t]);
+  const nav = [
+    ["command", Gauge, "dashboard.read"], ["users", Users, "users.read"],
+    ["creditLedger", Coins, "credits.read"], ["finance", Bank, "finance.read"],
+    ["analytics", ChartLineUp, "analytics.read"], ["promotion", Megaphone, "promotion.read"], ["infrastructure", HardDrives, "infrastructure.read"],
+    ["supportCenter", ChatCircleDots, "support.read"],
+    ["intelligence", Binoculars, "intelligence.read"],
+    ["models", Gear, "models.read"],
+    ["seoSources", LinkSimple, "seo_sources.read"],
+    ["operations", Pulse, "jobs.read"], ["tools", Storefront, "tools.read"], ["commerce", CreditCard, "billing.read"],
+    ["privacy", IdentificationCard, "privacy.read"],
+    ["audit", ListChecks, "audit.read"], ["admins", ShieldCheck, "admins.manage"],
+  ].filter((item) => allowed(session, item[2]));
 
   const loadSession = useCallback(async () => {
     setBusy(true);
     try {
       const result = await api("/api/admin/v1/session");
       setSession(result); setMessage("");
+      setView("command"); setPage(1); setViewTarget(""); setData({});
+      setUserSearch(""); setQuery(""); setUserStatus(""); setSupportStatus("");
+      setSelectedUser(null); setSelectedSupport(null); setIntelligenceDate("");
       return result;
     } catch (error) {
       setSession(null);
@@ -1391,13 +1263,12 @@ export function AdminApp() {
     } finally { setBusy(false); }
   }, [t.loadFailed, t.noPermission]);
 
-  useEffect(() => { loadSession(); }, [loadSession]);
+  useEffect(() => { if (session === undefined) loadSession(); }, [session, loadSession]);
   const endpoint = useMemo(() => ({
-    command: "/api/admin/v1/command-center?days=30",
     users: `/api/admin/v1/users?q=${encodeURIComponent(query)}&status=${userStatus}&page=${page}&pageSize=25`,
     creditLedger: `/api/admin/v1/credits/ledger?page=${page}&pageSize=25`,
     finance: "/api/admin/v1/finance",
-    analytics: "/api/admin/v1/analytics/tools?days=30",
+    analytics: `/api/admin/v1/analytics/tools?days=${days}`,
     promotion: "/api/admin/v1/promotion/overview?days=30",
     supportCenter: `/api/admin/v1/support${supportStatus ? `?status=${encodeURIComponent(supportStatus)}` : ""}`,
     intelligence: `/api/admin/v1/market-intelligence${intelligenceDate ? `?date=${encodeURIComponent(intelligenceDate)}` : ""}`,
@@ -1407,20 +1278,71 @@ export function AdminApp() {
     commerce: "/api/admin/v1/commerce", tools: "/api/admin/v1/tools",
     operations: "/api/admin/v1/operations", privacy: "/api/admin/v1/privacy",
     audit: `/api/admin/v1/audit?page=${page}&pageSize=25`, admins: "/api/admin/v1/administrators",
-  })[view], [view, query, userStatus, page, intelligenceDate, supportStatus]);
+  })[view], [view, query, userStatus, page, intelligenceDate, supportStatus, days]);
 
+  // Tie reads to the current page. Navigating or changing filters cancels both dashboard requests.
+  const pending = useRef(null);
+  const active = useRef(null);
+  const detailRequest = useRef(null);
   const loadView = useCallback(async () => {
-    if (!session || (session.mfa.enforced && !session.mfa.verified) || !endpoint) return;
-    setBusy(true);
+    if (active.current !== loadView || !session || (session.mfa.enforced && !session.mfa.verified)) return;
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const { signal } = controller;
+    setLoading(true);
+    setLoadError(false);
+    setMessage("");
     try {
-      const result = await api(endpoint);
-      setData((current) => ({ ...current, [view]: result }));
-      setMessage("");
+      if (view === "command") {
+        await loadDashboard(api, { days, withRanking: allowed(session, "analytics.read"), signal }, setData);
+      } else if (endpoint) {
+        const result = await api(endpoint, { signal });
+        if (!signal.aborted) setData({ [view]: result });
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error.status === 401 || error.status === 403) {
+        setData({});
+        setSelectedUser(null);
+        setSelectedSupport(null);
+        if (error.status === 401) { setSession(null); return; }
+      } else if (view === "command") {
+        // A superseded ranking request may have been cancelled before it finished.
+        setData(previous => previous.command && previous.ranking === undefined
+          ? { ...previous, ranking: null } : previous);
+      }
+      setLoadError(true);
+      setMessage(error.status === 403 ? t.noPermission : t.loadFailed);
+    } finally {
+      if (!signal.aborted) setLoading(false);
     }
-    catch (error) { setMessage(error.code || t.loadFailed); }
-    finally { setBusy(false); }
-  }, [endpoint, session, t.loadFailed, view]);
-  useEffect(() => { loadView(); }, [loadView]);
+  }, [endpoint, session, t, view, days]);
+  useEffect(() => {
+    active.current = loadView;
+    loadView();
+    return () => {
+      active.current = null;
+      pending.current?.abort();
+      detailRequest.current?.abort();
+    };
+  }, [loadView]);
+  const canVisit = (key) => nav.some(([id]) => id === key);
+  const navigate = (key, target = "") => {
+    if (!canVisit(key) || key === view) return;
+    if (view === "command" && data.command) setDays(data.command.windowDays);
+    setView(key);
+    setUserSearch(query);
+    setViewTarget(target);
+    setData({});
+    setLoadError(false);
+    setMessage("");
+    setSelectedUser(null);
+    setSelectedSupport(null);
+    setPage(1);
+    setBusy(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
 
   const showToast = (text = t.success) => { setToast(text); setTimeout(() => setToast(""), 2600); };
   const adminError = (code) => ({
@@ -1434,21 +1356,40 @@ export function AdminApp() {
     CANNOT_CHANGE_OWN_ADMIN_STATUS: t.ownAdminLocked,
   })[code] || code;
   const logout = async () => {
-    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-    setSession(null); setData({}); setSelectedUser(null);
+    try {
+      await api("/api/auth/logout", { method: "POST" });
+    } catch (error) {
+      if (error.status !== 401) {
+        setMessage(locale === "en" ? "Unable to sign out. Please try again." : "退出未成功，请重试。");
+        return;
+      }
+    }
+    setSession(null); setData({}); setSelectedUser(null); setSelectedSupport(null); setMessage("");
   };
   const changeLocale = () => {
     const next = locale === "en" ? "zh-CN" : "en";
     localStorage.setItem("ost_admin_locale", next); setLocale(next);
   };
-  const openCustomer = async (id) => {
-    setBusy(true);
-    try { setSelectedUser(await api(`/api/admin/v1/users/${id}`)); }
-    catch (error) { setMessage(error.code); } finally { setBusy(false); }
+  const loadDetail = async (path, onSuccess) => {
+    if (active.current !== loadView) return;
+    detailRequest.current?.abort();
+    const controller = new AbortController();
+    detailRequest.current = controller;
+    setBusy(true); setMessage("");
+    try {
+      const result = await api(path, { signal: controller.signal });
+      if (!controller.signal.aborted) onSuccess(result);
+    } catch (error) {
+      if (!controller.signal.aborted) setMessage(error.code || t.loadFailed);
+    } finally {
+      if (detailRequest.current === controller) setBusy(false);
+    }
   };
+  const openCustomer = (id) => loadDetail(`/api/admin/v1/users/${id}`, setSelectedUser);
   const mutateCustomer = async (action, payload) => {
     if (!action) return setMessage(payload);
     const id = selectedUser.user.id;
+    const originalDetail = detailRequest.current;
     const routes = {
       status: [`/api/admin/v1/users/${id}/status`, "POST"],
       sessions: [`/api/admin/v1/users/${id}/sessions/revoke`, "POST"],
@@ -1460,11 +1401,17 @@ export function AdminApp() {
     try {
       const headers = action === "credits" ? { "idempotency-key": crypto.randomUUID() } : {};
       await api(routes[action][0], json(routes[action][1], payload, headers));
-      await openCustomer(id); await loadView(); showToast();
+      if (originalDetail === detailRequest.current && !originalDetail?.signal.aborted) await openCustomer(id);
+      await loadView(); showToast();
     } catch (error) { setMessage(error.code); }
   };
   const approve = async (id) => { try { await api(`/api/admin/v1/approvals/${id}/approve`, { method: "POST" }); await loadView(); showToast(); } catch (error) { setMessage(error.code); } };
-  const lifecycle = async (id, state) => { try { await api(`/api/admin/v1/tools/${id}/lifecycle`, json("POST", { state, reason: "admin_console" })); await loadView(); showToast(); } catch (error) { setMessage(error.code); } };
+  const lifecycle = async (id, state, reason = "admin_console") => {
+    try {
+      await api(`/api/admin/v1/tools/${id}/lifecycle`, json("POST", { state, reason }));
+      await loadView(); showToast(); return true;
+    } catch (error) { setMessage(error.code || t.loadFailed); return false; }
+  };
   const saveToolBranding = async (id, form) => {
     try { await api(`/api/admin/v1/tools/${id}/branding`, { method: "PUT", body: form }); await loadView(); showToast(t.brandingSaved); return true; }
     catch (error) { setMessage(error.code || t.loadFailed); return false; }
@@ -1510,22 +1457,20 @@ export function AdminApp() {
     setIntelligenceChatRunning(true); setMessage("");
     try {
       const result = await api("/api/admin/v1/market-intelligence/chat", json("POST", { reportId, question }));
+      if (active.current !== loadView) return false;
       setData((current) => ({ ...current, intelligence: { ...current.intelligence, conversation: result.conversation } }));
       return true;
     } catch (error) { setMessage(error.code || t.loadFailed); return false; }
     finally { setIntelligenceChatRunning(false); }
   };
-  const openSupportConversation = async (id) => {
-    setBusy(true); setMessage("");
-    try { setSelectedSupport((await api(`/api/admin/v1/support/${id}`)).conversation); }
-    catch (error) { setMessage(error.code || t.loadFailed); }
-    finally { setBusy(false); }
-  };
+  const openSupportConversation = (id) => loadDetail(`/api/admin/v1/support/${id}`, (result) => setSelectedSupport(result.conversation));
   const replySupportConversation = async (id, payload) => {
     setBusy(true); setMessage("");
     try {
       const result = await api(`/api/admin/v1/support/${id}/reply`, json("POST", payload));
-      setSelectedSupport(result.conversation); await loadView(); showToast(); return true;
+      if (active.current !== loadView) return false;
+      setSelectedSupport((current) => current?.id === id ? result.conversation : current);
+      await loadView(); showToast(); return true;
     } catch (error) { setMessage(error.code || t.loadFailed); return false; }
     finally { setBusy(false); }
   };
@@ -1533,7 +1478,9 @@ export function AdminApp() {
     setBusy(true); setMessage("");
     try {
       const result = await api(`/api/admin/v1/support/${id}/resolve`, json("POST", payload));
-      setSelectedSupport(result.conversation); await loadView(); showToast(); return true;
+      if (active.current !== loadView) return false;
+      setSelectedSupport((current) => current?.id === id ? result.conversation : current);
+      await loadView(); showToast(); return true;
     } catch (error) { setMessage(error.code || t.loadFailed); return false; }
     finally { setBusy(false); }
   };
@@ -1648,51 +1595,49 @@ export function AdminApp() {
 
   if (session === undefined) return <div className="admin-loading"><SpinnerGap className="spin" size={28} />{t.loading}</div>;
   if (!session) return <Login locale={locale} onAuthenticated={loadSession} message={message} setMessage={setMessage} />;
-  if (session.mfa.enforced && !session.mfa.verified) return <MfaGate locale={locale} session={session} onReady={loadSession} onLogout={logout} />;
+  if (session.mfa.enforced && !session.mfa.verified) return <MfaGate locale={locale} session={session} onReady={loadSession} onLogout={logout} logoutError={message} />;
 
-  const nav = [
-    ["command", Gauge, "dashboard.read"], ["users", Users, "users.read"],
-    ["creditLedger", Coins, "credits.read"], ["finance", Bank, "finance.read"],
-    ["analytics", ChartLineUp, "analytics.read"], ["promotion", Megaphone, "promotion.read"], ["infrastructure", HardDrives, "infrastructure.read"],
-    ["supportCenter", ChatCircleDots, "support.read"],
-    ["intelligence", Binoculars, "intelligence.read"],
-    ["models", Gear, "models.read"],
-    ["seoSources", LinkSimple, "seo_sources.read"],
-    ["operations", Pulse, "jobs.read"], ["tools", Storefront, "tools.read"], ["commerce", CreditCard, "billing.read"],
-    ["privacy", IdentificationCard, "privacy.read"],
-    ["audit", ListChecks, "audit.read"], ["admins", ShieldCheck, "admins.manage"],
-  ].filter((item) => allowed(session, item[2]));
   const content = {
-    command: <CommandCenter data={data.command} locale={locale} />,
-    users: <UsersView data={data.users} locale={locale} query={query} setQuery={setQuery} status={userStatus} setStatus={setUserStatus} onSearch={() => { setPage(1); loadView(); }} onSelect={openCustomer} onPage={setPage} />,
+    command: <AdminOverview data={data.command} analytics={data.ranking} tasks={taskTrend} setTasks={setTaskTrend}
+      setDays={next => next === days ? loadView() : setDays(next)} loading={loading}
+      locale={locale} canVisit={canVisit} navigate={navigate} />,
+    users: <UsersView data={data.users} session={session} locale={locale} query={userSearch} setQuery={setUserSearch} status={userStatus}
+      setStatus={(next) => { setUserStatus(next); setQuery(userSearch.trim()); setPage(1); }}
+      onSearch={() => {
+        if (page === 1 && query === userSearch.trim()) loadView();
+        else { setPage(1); setQuery(userSearch.trim()); }
+      }} onSelect={openCustomer} onPage={setPage} />,
     creditLedger: <CreditLedgerView data={data.creditLedger} locale={locale} onPage={setPage} />,
     finance: <FinanceView data={data.finance} locale={locale} />,
     analytics: <ToolAnalyticsView data={data.analytics} locale={locale} />,
     promotion: <PromotionCenterView data={data.promotion} locale={locale} canManage={allowed(session, "promotion.manage")} onCreate={createPromotionRecord} onStatus={updatePromotionRecordStatus} />,
-    supportCenter: <SupportCenterView data={data.supportCenter} detail={selectedSupport} locale={locale} status={supportStatus} onStatus={(next) => { setSupportStatus(next); setSelectedSupport(null); }} onSelect={openSupportConversation} onReply={replySupportConversation} onResolve={resolveSupportTicket} busy={busy} />,
-    intelligence: <MarketIntelligenceView data={data.intelligence} locale={locale} onRun={runIntelligence} onSelectDate={setIntelligenceDate} onAsk={askIntelligence} running={intelligenceRunning} chatRunning={intelligenceChatRunning} />,
+    supportCenter: <SupportCenterView canManage={allowed(session, "support.manage")} data={data.supportCenter} detail={selectedSupport} locale={locale} status={supportStatus} onStatus={(next) => { setSupportStatus(next); setSelectedSupport(null); }} onSelect={openSupportConversation} onReply={replySupportConversation} onResolve={resolveSupportTicket} busy={busy} />,
+    intelligence: <MarketIntelligenceView canManage={allowed(session, "intelligence.manage")} data={data.intelligence} locale={locale} onRun={runIntelligence} onSelectDate={setIntelligenceDate} onAsk={askIntelligence} running={intelligenceRunning} chatRunning={intelligenceChatRunning} />,
     models: <PlatformModelsView data={data.models} locale={locale} canManage={allowed(session, "models.manage")} canManageStorage={allowed(session, "storage.manage")} onTest={testPlatformModel} onSave={savePlatformModel} onMusicTest={testMusicProvider} onMusicSave={saveMusicProvider} onSingingTest={testSingingProvider} onSingingSave={saveSingingProvider} onImageTest={testImageProvider} onImageSave={saveImageProvider} onImageEditTest={testImageEditProvider} onImageEditSave={saveImageEditProvider} onWorkspaceTest={testModelStudioWorkspace} onWorkspaceSave={saveModelStudioWorkspace} onStorageTest={testObjectStorage} onStorageSave={saveObjectStorage} onStockMarketTest={testStockMarketProvider} onStockMarketSave={saveStockMarketProvider} />,
     seoSources: <SeoSourcesView data={data.seoSources} locale={locale} canManage={allowed(session, "seo_sources.manage")} onTest={testSeoProvider} onSave={saveSeoProvider} />,
     infrastructure: <InfrastructureView data={data.infrastructure} locale={locale} />,
-    commerce: <CommerceView data={data.commerce} locale={locale} onApprove={approve} canManage={allowed(session, "billing.manage")} onProviderTest={testPaymentProvider} onProviderSave={savePaymentProvider} onProviderToggle={togglePaymentProvider} />,
-    tools: <ToolsView data={data.tools} locale={locale} onLifecycle={lifecycle} onBranding={saveToolBranding} onResetBranding={resetToolBranding} onPricing={saveToolPricing} onFeaturedPlacement={saveFeaturedPlacement} onSearchProfile={saveToolSearchProfile} onManual={saveToolManual} />,
-    operations: <OperationsView data={data.operations} locale={locale} onRetry={retry} />,
+    commerce: <CommerceView canApprove={allowed(session, "credits.approve")} data={data.commerce} locale={locale} onApprove={approve} canManage={allowed(session, "billing.manage")} onProviderTest={testPaymentProvider} onProviderSave={savePaymentProvider} onProviderToggle={togglePaymentProvider} />,
+    tools: <ToolsView data={data.tools} t={t} message={message} initialQuery={viewTarget} canManage={allowed(session, "tools.manage")} locale={locale} onLifecycle={lifecycle} onBranding={saveToolBranding} onResetBranding={resetToolBranding} onPricing={saveToolPricing} onFeaturedPlacement={saveFeaturedPlacement} onSearchProfile={saveToolSearchProfile} onManual={saveToolManual} />,
+    operations: <OperationsView data={data.operations} initialTab={viewTarget || "jobs"} canManage={allowed(session, "jobs.manage")} locale={locale} onRetry={retry} />,
     privacy: <PrivacyView data={data.privacy} locale={locale} />,
     audit: <AuditView data={data.audit} locale={locale} onPage={setPage} />,
     admins: <AdminsView data={data.admins} locale={locale} currentAdminId={session.admin.id} onCreate={createAdmin} onRole={changeRole} onStatus={changeAdminStatus} />,
   }[view];
 
-  return <div className="admin-v2-shell"><aside className="admin-v2-sidebar">
-    <div className="admin-v2-brand"><span><ShieldCheck size={25} weight="fill" /></span><div><strong>OneShowTools</strong><small>COMMERCIAL ADMIN</small></div></div>
-    <nav>{nav.map(([key, Icon]) => <button key={key} className={view === key ? "active" : ""} onClick={() => { setView(key); setPage(1); }}><Icon size={19} weight={view === key ? "fill" : "regular"} /><span>{t[key]}</span></button>)}</nav>
-    <div className="admin-v2-identity"><span>{session.admin.name.slice(0, 1).toUpperCase()}</span><div><strong>{session.admin.name}</strong><small>{session.roles.join(" · ")}</small></div></div>
-  </aside><main className="admin-v2-main"><header className="admin-v2-header"><div><small>OneShowTools / {t.console}</small><h1>{t[view]}</h1></div><div className="admin-v2-header-actions">
-    <button onClick={changeLocale}><Translate size={17} />{locale === "en" ? "中文" : "EN"}</button>
-    <button onClick={loadView} disabled={busy}><ArrowClockwise className={busy ? "spin" : ""} size={17} />{t.refresh}</button>
-    <button onClick={logout}><SignOut size={17} />{t.logout}</button></div></header>
-    {message && <div className="admin-v2-message"><Warning size={18} />{message}<button onClick={() => setMessage("")}><X size={16} /></button></div>}
-    {busy && !data[view] ? <div className="admin-page-loading"><SpinnerGap className="spin" size={26} />{t.loading}</div> : content}
-  </main>{selectedUser && <CustomerDrawer detail={selectedUser} locale={locale} onClose={() => setSelectedUser(null)} onMutate={mutateCustomer} />}
-    {toast && <div className="admin-toast"><CheckCircle size={19} />{toast}</div>}
-  </div>;
+  return <AdminFrame {...{ nav, session, t, view, navigate, locale, changeLocale, logout, days }}
+    setDays={(next) => { if (next !== days) { setData({}); setDays(next); } }}
+    refresh={loadView} busy={loading || busy} generatedAt={data[view]?.meta?.generatedAt}
+    overlays={<>
+      {selectedUser && <CustomerDrawer detail={selectedUser} locale={locale} session={session} message={message} toast={toast}
+        onClose={() => { detailRequest.current?.abort(); setSelectedUser(null); setMessage(""); setBusy(false); }} onMutate={mutateCustomer} />}
+      {!selectedUser && toast && <div className="admin-toast" role="status"><CheckCircle size={19} />{toast}</div>}
+    </>}>
+    {message && <div className="admin-v2-message" role="alert"><Warning size={18} />{message}
+      {loadError ? <button onClick={loadView}>{t.retry}</button>
+        : <button aria-label={t.close} onClick={() => setMessage("")}><X size={16} /></button>}
+    </div>}
+    {data[view] ? content : !loadError && <div className="admin-page-loading" role="status">
+      <SpinnerGap className="spin" size={26} />{t.loading}
+    </div>}
+  </AdminFrame>;
 }

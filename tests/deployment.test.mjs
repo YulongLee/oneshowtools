@@ -14,7 +14,20 @@ const deployFiles = [
 ];
 
 test("deployment scripts are valid shell programs", () => {
-  execFileSync("bash", ["-n", ...deployFiles], { cwd: projectRoot });
+  for (const file of deployFiles) execFileSync("bash", ["-n", file], { cwd: projectRoot });
+  execFileSync("sh", ["-n", "deploy/nginx/reload-after-certbot-renewal.sh"], { cwd: projectRoot });
+});
+
+test("the production HTTP vhost keeps certificate validation outside the HTTPS redirect", () => {
+  const config = readFileSync(resolve(projectRoot, "deploy/nginx/oneshowtools.conf"), "utf8");
+  const [httpVhost] = config.split(/\n(?=server \{)/);
+  assert.match(httpVhost, /location \^~ \/\.well-known\/acme-challenge\/ \{\s*root \/var\/www\/html;\s*default_type text\/plain;\s*try_files \$uri =404;\s*}/);
+  assert.match(httpVhost, /location \/ \{\s*return 301 https:\/\/oneshowtools\.com\$request_uri;\s*}/);
+  assert.equal(httpVhost.match(/return 301/g)?.length, 1);
+  const bootstrap = readFileSync(resolve(projectRoot, "deploy/bootstrap-ubuntu.sh"), "utf8");
+  assert.match(bootstrap, /certbot certonly --webroot -w \/var\/www\/html/);
+  assert.match(bootstrap, /reload-after-certbot-renewal\.sh" \\\n\s*\/etc\/letsencrypt\/renewal-hooks\/deploy\/50-reload-oneshowtools-nginx/);
+  assert.match(bootstrap, /systemctl enable --now certbot\.timer/);
 });
 
 test("one-click deployment preserves secrets and user data", () => {

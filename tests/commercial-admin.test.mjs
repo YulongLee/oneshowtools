@@ -63,7 +63,7 @@ const totp = (secret) => {
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, "0");
 };
 
-test("commercial admin enforces roles, MFA, idempotency, approvals, and audit redaction", async () => {
+test("commercial admin enforces roles, MFA, idempotency, approvals, and audit redaction", async (t) => {
   const superEmail = `owner-${Date.now()}@example.com`;
   process.env.ADMIN_EMAILS = superEmail;
   const owner = await createVerifiedUser(superEmail, "Owner");
@@ -130,6 +130,8 @@ test("commercial admin enforces roles, MFA, idempotency, approvals, and audit re
 
   assert.equal((await handleApi(authenticated("/api/admin/v1/users", support.cookie))).status, 200);
   assert.equal((await handleApi(authenticated("/api/admin/v1/administrators", support.cookie))).status, 403);
+  assert.equal((await handleApi(authenticated("/api/admin/v1/analytics/tools", support.cookie))).status, 403);
+  assert.equal((await handleApi(authenticated("/api/admin/v1/command-center", customer.cookie))).status, 403);
   assert.equal(
     (await handleApi(authenticatedJson(`/api/admin/v1/tools/tool_polish/lifecycle`, support.cookie, {
       state: "maintenance", reason: "unauthorized test",
@@ -278,6 +280,13 @@ test("commercial admin enforces roles, MFA, idempotency, approvals, and audit re
   const publicTools = await handleApi(request("/api/tools"));
   const publicTool = (await publicTools.json()).tools.find((tool) => tool.id === publishedTool.id);
   assert.equal(publicTool.iconBackground, "#EEF2FF");
+  const analytics = await handleApi(authenticated("/api/admin/v1/analytics/tools", owner.cookie));
+  assert.equal(analytics.status, 200);
+  const analyticsTool = (await analytics.json()).tools.find((tool) => tool.id === publishedTool.id);
+  for (const field of ["icon", "iconColor", "iconBackground", "iconUrl"]) {
+    assert.equal(analyticsTool[field], publicTool[field], field);
+  }
+  assert.doesNotMatch(JSON.stringify(analyticsTool), /object_?key|storage_?(name|provider)/i);
   const publicIcon = await handleApi(request(publicTool.iconUrl));
   assert.equal(publicIcon.status, 200);
   assert.equal(publicIcon.headers.get("content-type"), "image/webp");
@@ -356,6 +365,56 @@ test("commercial admin enforces roles, MFA, idempotency, approvals, and audit re
   const auditResponse = await handleApi(authenticated("/api/admin/v1/audit", owner.cookie));
   assert.equal(auditResponse.status, 200);
   assert.equal(/StrongAdminPass|secret_encrypted|password_hash/.test(JSON.stringify(await auditResponse.json())), false);
+
+  await t.test("command center reports rolling UTC task days and lifetime payments by currency", async () => {
+    const load = async (days) => {
+      const response = await handleApi(authenticated(`/api/admin/v1/command-center?days=${days}`, support.cookie));
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const empty = await load(7);
+    assert.deepEqual(empty.taskTrends, []);
+    assert.deepEqual(empty.paymentsByCurrency, []);
+    assert.deepEqual(empty.toolUsage, { executions: 0, completed: 0, failed: 0 });
+
+    const dayMs = 86400000;
+    const today = Math.floor(Date.now() / dayMs) * dayMs;
+    const at = (daysAgo) => today - daysAgo * dayMs + 23 * 3600000;
+    const day = (daysAgo) => new Date(at(daysAgo)).toISOString().slice(0, 10);
+    const insertTask = db.prepare(`
+      INSERT INTO tasks (id, user_id, tool_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    for (const [age, status] of [[1, "completed"], [1, "waiting_for_runtime"], [8, "failed"],
+      [31, "cancelled"], [31, "completed"], [91, "completed"]]) {
+      insertTask.run(randomUUID(), customer.id, publishedTool.id, status, at(age), at(age));
+    }
+    const insertOrder = db.prepare(`
+      INSERT INTO commercial_orders (id, user_id, kind, status, amount_minor, currency, idempotency_key, created_at, updated_at)
+      VALUES (?, ?, 'credits', ?, ?, ?, ?, ?, ?)
+    `);
+    for (const [age, status, amount, currency] of [[91, "paid", 100, "cny"], [1, "paid", 250, "CNY"],
+      [8, "paid", 75, "usd"], [1, "pending", 500, "USD"]]) {
+      insertOrder.run(randomUUID(), customer.id, status, amount, currency, randomUUID(), at(age), at(age));
+    }
+    const trends = [
+      { day: day(31), executions: 2, completed: 1 },
+      { day: day(8), executions: 1, completed: 0 },
+      { day: day(1), executions: 2, completed: 1 },
+    ];
+    for (const [days, rows, executions, completed, failed] of [[7, 1, 2, 1, 1], [30, 2, 3, 1, 2], [90, 3, 5, 2, 2]]) {
+      const result = await load(days);
+      assert.equal(result.windowDays, days);
+      assert.deepEqual(result.taskTrends, trends.slice(-rows));
+      assert.deepEqual(result.toolUsage, { executions, completed, failed });
+      assert.equal(result.metrics.tasks, 6);
+      assert.equal(result.metrics.recentTasks, executions);
+      assert.equal(result.metrics.failedTasks, failed);
+      assert.equal(result.metrics.paymentVolumeMinor, 425);
+      assert.deepEqual(result.paymentsByCurrency, [
+        { currency: "CNY", amountMinor: 350 }, { currency: "USD", amountMinor: 75 },
+      ]);
+    }
+  });
 });
 
 test.after(async () => {

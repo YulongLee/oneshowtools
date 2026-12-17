@@ -60,9 +60,9 @@ test("killed products preserve the original uploaded logo colors", async () => {
 });
 
 test("kill line uses its dedicated marketplace icon", async () => {
-  const appSource = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const icons = await readFile(new URL("../src/ProductToolIcon.jsx", import.meta.url), "utf8");
   const icon = await readFile(new URL("../public/tool-icons-v2/product-kill-line-analyzer-v1.png", import.meta.url));
-  assert.match(appSource, /product-kill-line-analyzer-v1\.png/);
+  assert.match(icons, /"product-kill-line-analyzer": "\/tool-icons-v2\/product-kill-line-analyzer-v1\.png"/);
   assert.equal(icon.subarray(1, 4).toString(), "PNG");
   assert.ok(icon.length > 10_000);
 });

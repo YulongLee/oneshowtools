@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { handleApi, toolIsAccessible } from "./api.mjs";
+import { adminOrigin, isAdminPath, matchesAdminHost } from "./admin-domain.mjs";
 import { requestedByteRange } from "./byte-range.mjs";
 import { handlePromotionRedirect } from "./promotion-center.mjs";
 import { getServerConfig, validateServerConfig } from "./config.mjs";
@@ -36,13 +37,16 @@ const mimeTypes = {
 };
 
 const startupConfig = getServerConfig(process.env.APP_URL || `http://${host}:${port}`);
+const consoleOrigin = adminOrigin();
+const reservedAdminHost = "admin." + new URL(startupConfig.appUrl).hostname.replace(/^www\./, "");
 const startupConfigurationErrors = validateServerConfig(startupConfig);
 if (startupConfigurationErrors.length) {
   console.error(`Commercial capabilities disabled: ${startupConfigurationErrors.join(", ")}`);
 }
 
 function toRequest(req) {
-  const origin = process.env.APP_URL || `http://${req.headers.host || `localhost:${port}`}`;
+  const origin = matchesAdminHost(req.headers.host, consoleOrigin)
+    ? consoleOrigin : process.env.APP_URL || `http://${req.headers.host || `localhost:${port}`}`;
   const init = {
     method: req.method,
     headers: req.headers,
@@ -51,7 +55,7 @@ function toRequest(req) {
     init.body = Readable.toWeb(req);
     init.duplex = "half";
   }
-  return new Request(new URL(req.url, origin), init);
+  return new Request(new URL(origin).origin + req.url, init);
 }
 
 async function sendResponse(res, response) {
@@ -68,13 +72,28 @@ function publicToolsForSeo() {
     FROM tools WHERE active = 1 ORDER BY name_zh`).all();
 }
 
-async function serveFile(req, res, url) {
+async function serveAdmin(req, res) {
+  const template = await readFile(resolve(clientRoot, "admin.html"), "utf8");
+  const publicOrigin = consoleOrigin ? new URL(startupConfig.appUrl).origin : "/";
+  res.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "private, no-store",
+    "x-robots-tag": "noindex, nofollow",
+    "x-content-type-options": "nosniff",
+  });
+  res.end(req.method === "HEAD" ? undefined : template.replace(
+    "</head>", `<meta name="ost-public-origin" content="${publicOrigin}" /></head>`,
+  ));
+}
+
+async function serveFile(req, res, url, staticOnly = false) {
   const { pathname, searchParams } = url;
   const requested = pathname === "/" ? "/index.html" : pathname;
   const candidate = resolve(clientRoot, `.${requested}`);
   const safe = candidate.startsWith(clientRoot + "/");
-  const target = safe && existsSync(candidate) ? candidate : resolve(clientRoot, "index.html");
-  if (!existsSync(target)) return false;
+  if (staticOnly && (!safe || !/\.(?:js|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?)$/i.test(requested))) return false;
+  const target = (staticOnly || (safe && existsSync(candidate))) ? candidate : resolve(clientRoot, "index.html");
+  if (!existsSync(target) || !(await stat(target)).isFile()) return false;
   res.statusCode = 200;
   res.setHeader("content-type", mimeTypes[extname(target)] || "application/octet-stream");
   res.setHeader("x-content-type-options", "nosniff");
@@ -124,7 +143,47 @@ async function serveFile(req, res, url) {
 
 const server = createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    // Accept origin-form request targets only; a URL in the request path or
+    // X-Forwarded-Host must never be able to select the administrative origin.
+    if (!req.url.startsWith("/") || req.url.startsWith("//") || req.url.includes("\\")) {
+      res.writeHead(400);
+      return res.end();
+    }
+    const url = new URL(req.url, "http://localhost");
+    const onAdmin = matchesAdminHost(req.headers.host, consoleOrigin);
+    // The TLS virtual host can be installed before cutover. Never expose a
+    // second copy of the public site on it, even during a rollback.
+    if (!onAdmin && req.headers.host?.toLowerCase().split(":")[0] === reservedAdminHost) {
+      res.writeHead(503, { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
+      return res.end();
+    }
+    const read = req.method === "GET" || req.method === "HEAD";
+    if (onAdmin) res.setHeader("x-robots-tag", "noindex, nofollow");
+    if (isAdminPath(url.pathname) || (onAdmin && url.pathname === "/index.html")) {
+      if (!read) {
+        res.writeHead(405, { allow: "GET, HEAD" });
+        return res.end();
+      }
+      if (consoleOrigin) {
+        res.writeHead(302, {
+          location: consoleOrigin + "/" + url.search,
+          "cache-control": "no-store",
+          "x-robots-tag": "noindex, nofollow",
+        });
+        return res.end();
+      }
+      return await serveAdmin(req, res);
+    }
+    if (onAdmin && !url.pathname.startsWith("/api/")) {
+      if (read && url.pathname === "/") return await serveAdmin(req, res);
+      if (read && url.pathname === "/robots.txt") {
+        res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+        return res.end(req.method === "HEAD" ? undefined : "User-agent: *\nDisallow: /\n");
+      }
+      if (read && await serveFile(req, res, url, true)) return;
+      res.writeHead(404);
+      return res.end();
+    }
     const promotionMatch = url.pathname.match(/^\/r\/([a-zA-Z0-9_-]+)$/);
     if (promotionMatch && req.method === "GET") {
       return sendResponse(res, handlePromotionRedirect(toRequest(req), promotionMatch[1]));
@@ -151,7 +210,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   startWorker();
-  console.log(`OneShowTools API listening on http://${host}:${port}`);
+  console.log(`OneShowTools API listening on http://${host}:${server.address().port}`);
 });
 
 for (const signal of ["SIGTERM", "SIGINT"]) {

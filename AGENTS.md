@@ -22,6 +22,9 @@ When implementing from a selected generated mock, treat that image as the source
   status, or the public tool experience.
 - Preserve the selected blue-and-white tool-portal paradigm: top navigation, search-led hero, primary tool library, and a secondary recent-usage/credits panel.
 - Keep the visual system calm, bright, practical, and low-decoration rather than experimental or highly thematic.
+- For the admin console, borrow OfferSteady's grouped navigation and operations-first information hierarchy, while keeping OneShowTools' own blue-and-white visual identity and responsive work surface.
+- Lead the admin dashboard with today's receipts, orders, new users and tasks in that order (Shanghai time, compared with yesterday at the same time). Put selectable trends below, alongside operational alerts, and retain the tool ranking.
+- Use a dedicated admin subdomain like OfferSteady (admin.oneshowtools.com). Keep the public site's URL and browser cookies separate and retain /admin for local or pre-cutover use.
 - Scale the Tool Marketplace as a category directory rather than a wall of large cards. Keep all 13 product categories visible, use compact tool rows for real available tools, and let empty categories communicate future expansion without inventing fake products.
 - Keep the public homepage grounded in the tools that are actually published. Never present a loading or failed catalog request as “0 real tools”; show an honest loading, retry, or not-yet-published state instead.
 - Use the original public homepage (blue-purple branded hero with an orbit, followed by popular tools and product stories) as the design baseline. Keep accessible search, live catalog, and responsive fixes when refreshing that layout.

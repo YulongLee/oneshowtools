@@ -32,9 +32,6 @@
 
 .workspace-main:has(.dashboard-page),.workspace-main:has(.collection-page),.workspace-main:has(.project-center) { padding: 12px clamp(18px,2vw,30px) 48px; background: #f7f9fc; }
 .dashboard-page { max-width: 1500px; gap: 14px; }
-.tool-icon { position: relative; overflow: hidden; }
-.tool-icon .tool-icon-fallback { position: relative; z-index: 0; }
-.tool-icon > img { position: absolute; inset: 0; z-index: 1; }
 .dashboard-page .dashboard-hero { position: relative; min-height: 282px; padding: 31px 34px; overflow: hidden; border-color: #dce4fb; border-radius: 18px; display: block; background: linear-gradient(108deg,#eaf0ff 0%,#eef1ff 50%,#f5efff 100%); box-shadow: 0 16px 40px rgba(55,76,142,.07); }
 .dashboard-page .dashboard-hero-copy { position: relative; z-index: 2; max-width: min(55%,700px); }
 .dashboard-kicker { width: max-content; margin: 0 0 12px !important; padding: 6px 10px; border: 1px solid #d9dcff; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; color: #5b55d9 !important; background: rgba(255,255,255,.74); font-size: 9px !important; font-weight: 750 !important; letter-spacing: .02em; }

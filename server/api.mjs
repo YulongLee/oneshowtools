@@ -56,6 +56,7 @@ import {
   submitSingingCover,
 } from "./singing-cover.mjs";
 import { createAdminHandler } from "./admin.mjs";
+import { adminApiAllowed, adminOrigin, matchesAdminHost } from "./admin-domain.mjs";
 import { bindPromotionUser, recordPromotionEvent } from "./promotion-center.mjs";
 import {
   recordMarketplaceBehavior,
@@ -335,6 +336,14 @@ async function issueAccountToken(request, user, purpose, email = user.email) {
   });
 }
 
+// Public sessions keep their existing keys. Even if a client manually copies
+// a cookie or bearer token between origins it cannot change session scope.
+function sessionKey(request, token) {
+  const admin = adminOrigin();
+  const digest = hashToken(token);
+  return admin && new URL(request.url).origin === admin ? `admin:${admin}:${digest}` : digest;
+}
+
 function currentUser(request) {
   if (!request?.headers) return null;
   const token = requestSessionToken(request);
@@ -347,7 +356,7 @@ function currentUser(request) {
     WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'
   `,
       )
-      .get(hashToken(token), Date.now()) || null
+      .get(sessionKey(request, token), Date.now()) || null
   );
 }
 
@@ -676,7 +685,7 @@ function createLoginResponse(userId, request, status = 200) {
   ).run(
     randomUUID(),
     userId,
-    hashToken(token),
+    sessionKey(request, token),
     timestamp + 14 * 86400000,
     timestamp,
     timestamp,
@@ -1624,7 +1633,7 @@ function currentSession(request) {
   return (
     db
       .prepare("SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?")
-      .get(hashToken(token), Date.now()) || null
+      .get(sessionKey(request, token), Date.now()) || null
   );
 }
 
@@ -2335,6 +2344,21 @@ const handleAdminV1 = createAdminHandler({
 export async function handleApi(request) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const admin = adminOrigin();
+  const onAdmin = url.origin === admin;
+  if (onAdmin) {
+    const host = request.headers.get("host");
+    if ((host && !matchesAdminHost(host, admin)) || !adminApiAllowed(path, request.method)) {
+      return fail("NOT_FOUND", 404);
+    }
+    // Only a same-origin browser may submit changes here. The public API's
+    // native-client and localhost exceptions do not apply to the console.
+    if (request.method !== "GET" && request.method !== "HEAD" && request.headers.get("origin") !== admin) {
+      return fail("ORIGIN_NOT_ALLOWED", 403);
+    }
+  } else if (admin && (path === "/api/admin" || path.startsWith("/api/admin/"))) {
+    return fail("NOT_FOUND", 404);
+  }
   const config = getServerConfig(request.url);
   const configurationErrors = validateServerConfig(config);
   if (
@@ -2430,7 +2454,7 @@ export async function handleApi(request) {
     return verifyEmail(request);
   if (path === "/api/auth/confirm-email" && request.method === "GET")
     return confirmEmailChange(request);
-  if (!sameOrigin(request, config.appUrl))
+  if (!onAdmin && !sameOrigin(request, config.appUrl))
     return fail("ORIGIN_NOT_ALLOWED", 403);
   if (path === "/api/auth/register" && request.method === "POST")
     return register(request);
@@ -2453,7 +2477,7 @@ export async function handleApi(request) {
     const token = requestSessionToken(request);
     if (token)
       db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(
-        hashToken(token),
+        sessionKey(request, token),
       );
     return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
   }

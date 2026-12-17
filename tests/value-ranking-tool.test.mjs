@@ -34,8 +34,9 @@ test("value ranking supports dozens of products, bulk import, recording, and exp
 
 test("value ranking has a dedicated marketplace icon and route", async () => {
   const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const icons = await readFile(new URL("../src/ProductToolIcon.jsx", import.meta.url), "utf8");
   const icon = await readFile(new URL("../public/tool-icons-v2/value-ranking-tool.svg", import.meta.url), "utf8");
-  assert.match(app, /value-ranking-tool\.svg/);
+  assert.match(icons, /"value-ranking-tool": "\/tool-icons-v2\/value-ranking-tool\.svg"/);
   assert.match(app, /tool\.slug === "value-ranking-tool"/);
   assert.match(icon, /<svg/);
 });

@@ -81,7 +81,12 @@ resumable thread ID; raw command output and reasoning are not returned.
 
 ## Admin console
 
-The standalone admin console is available at `/admin`. It uses the same verified
+The standalone admin console is available at `/admin` until production cutover.
+Set `ADMIN_URL=https://admin.oneshowtools.com` **after** installing DNS, TLS and
+the [optional Nginx host](deploy/README.md#dedicated-admin-host). The old path
+then redirects to the admin root. Public sessions remain valid on the main site,
+but administrators must sign in separately on the new host. Leave `APP_URL`
+pointing to the public site. The console uses the same verified
 email/password account system as the customer app, followed by server-side RBAC
 and optional mandatory TOTP MFA. The commercial console provides real operational
 data for dashboard metrics, customer 360, session and account controls, governed
